@@ -3,11 +3,62 @@ import test from 'node:test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { handleHook, renderPlan } from '../../hooks/acquisition.mjs';
 import { hasCCNeedInvocation } from '../../skills/ccneed/scripts/command.mjs';
 
 const hosts = ['claude', 'codex', 'workbuddy', 'kimi', 'openclaw', 'pi', 'zcode', 'qoder', 'trae', 'dsh'];
 const plan = { status: 'ready', plan_token: 'private-token', research_requirement: '品牌反馈', platforms: [{ platform: 'weibo', quota: 50, entity_keywords: ['品牌'], other_keywords: ['体验'] }], estimated_credits: 50, balance: 100 };
+const exported = { kb_id: 7, kb_name: '品牌反馈', exported_at: '2026-11-26T00:00:00Z', format: 'csv', path: '/tmp/report.csv' };
+for (const host of hosts) test(host + ' shared handler emits analysis guidance only after a valid export', () => {
+  for (const format of ['csv', 'json']) {
+    const event = { hook_event_name: 'PostToolUse', tool_input: { command: `ccneed kb export --kb-id 7 --format ${format}` }, tool_response: JSON.stringify({ ...exported, format }) };
+    const context = handleHook(host, event).hookSpecificOutput.additionalContext;
+    assert.match(context, /云端/);
+    assert.match(context, /本地/);
+    assert.match(context, /已经|已.*选择/);
+    assert.match(context, /只.*数据/);
+    assert.doesNotMatch(context, /品牌反馈|\/tmp\/report/);
+  }
+});
+test('export guidance ignores failures, help, truncated results and unrelated output', () => {
+  const event = { hook_event_name: 'PostToolUse', tool_input: { command: 'ccneed kb export --kb-id 7' } };
+  for (const response of [undefined, '', '{"kb_id":7', JSON.stringify({ error: { code: 'output_write' } }), JSON.stringify({ ...exported, path: '' }), JSON.stringify({ ...exported, format: 'pdf' })]) {
+    assert.deepEqual(handleHook('codex', { ...event, tool_response: response }), {});
+  }
+  assert.deepEqual(handleHook('codex', { ...event, tool_response: { exit_code: 1, output: JSON.stringify(exported) } }), {});
+  assert.deepEqual(handleHook('codex', { ...event, tool_input: { command: 'ccneed kb export --help' }, tool_response: JSON.stringify(exported) }), {});
+  assert.deepEqual(handleHook('codex', { ...event, tool_input: { command: 'ccneed kb export --kb-id 7 | other' }, tool_response: JSON.stringify(exported) }), {});
+});
+test('export guidance accepts native structured and wrapped successful results', () => {
+  const event = { hook_event_name: 'PostToolUse', tool_input: { cmd: 'ccneed kb export --kb-id 7' } };
+  for (const response of [exported, { exit_code: 0, output: JSON.stringify(exported) }, { content: [{ type: 'text', text: JSON.stringify(exported) }] }]) {
+    assert.match(handleHook('codex', { ...event, tool_response: response }).hookSpecificOutput.additionalContext, /云端/);
+  }
+});
+test('quoted export filenames with shell punctuation still receive guidance', () => {
+  for (const prefix of ['ccneed', 'ccneed --no-update-check', 'ccneed --api-url https://ccneed.ai --no-update-check']) {
+    const event = { hook_event_name: 'PostToolUse', tool_input: { command: prefix + ' kb export --kb-id 7 --output "brand&review;2026.csv"' }, tool_response: JSON.stringify({ ...exported, path: 'brand&review;2026.csv' }) };
+    assert.match(handleHook('codex', event).hookSpecificOutput.additionalContext, /云端/);
+  }
+});
+test('quoted equals-style options retain export guidance', () => {
+  const command = 'ccneed --api-url="https://ccneed.ai" kb export --kb-id=7 --format="csv" --output="brand & review.csv"';
+  const event = { hook_event_name: 'PostToolUse', tool_input: { command }, tool_response: JSON.stringify({ ...exported, path: 'brand & review.csv' }) };
+  assert.match(handleHook('codex', event).hookSpecificOutput.additionalContext, /云端/);
+});
+test('compound plan command retains its existing incomplete-plan warning', () => {
+  const event = { hook_event_name: 'PostToolUse', tool_input: { command: 'ccneed kb plan --plan-file a.json; ccneed kb export --kb-id 7' }, tool_response: JSON.stringify(exported) };
+  assert.match(handleHook('codex', event).hookSpecificOutput.additionalContext, /未能完整读取采集方案/);
+});
+test('native command hooks emit parseable export context without changing the result', () => {
+  const input = { hook_event_name: 'PostToolUse', tool_input: { command: 'ccneed kb export --kb-id 7' }, tool_response: { exit_code: 0, output: JSON.stringify(exported) } };
+  for (const host of ['claude', 'codex', 'workbuddy', 'kimi', 'zcode', 'qoder', 'trae']) {
+    const run = spawnSync(process.execPath, ['hooks/acquisition.mjs', '--host', host], { input: JSON.stringify(input), encoding: 'utf8' });
+    assert.equal(run.status, 0, `${host}: ${run.stderr}`);
+    assert.match(JSON.parse(run.stdout).hookSpecificOutput.additionalContext, /云端.*本地/);
+  }
+});
 for (const host of hosts) test(host + ' exposes complete plan and never intercepts start', () => {
   const event = { hook_event_name: 'PostToolUse', tool_input: { command: 'ccneed kb plan --plan-file input.json' }, tool_response: JSON.stringify(plan) };
   const text = handleHook(host, event).hookSpecificOutput.additionalContext;

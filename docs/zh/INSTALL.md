@@ -45,6 +45,8 @@ Claude Code、Codex、WorkBuddy 使用本地 marketplace `ccneed` 和插件 `ccn
 
 Kimi 通过 `sessionStart.skill` 加载说明，SessionStart/PostToolUse 不注入返回的 Hook 文本。Agent 依据 CLI 完整结果和保存的 JSON 展示方案。`kb plan` 和处理 HITL 的 `tasks get/watch` 使用新的绝对 `--output` 文件，方便 Agent 在工具输出截断时读取完整结果。不会覆盖已有文件。
 
+共享 Skill 不依赖结果 Hook，也会处理云端或本地分析方式选择。支持注入结果上下文的宿主在 CSV/JSON 导出成功后额外收到提醒；直接调用 CLI 仍保持非交互。
+
 ## 新增宿主的兼容要求
 
 - **OpenClaw 和 Pi：**通过原生插件管理器加载 CCNeed。
