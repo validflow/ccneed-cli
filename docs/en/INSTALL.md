@@ -43,7 +43,7 @@ Run `npx @validflow/ccneed-cli@latest install --agent kimi`, then follow the ret
 
 The bundled manifest follows the [documented plugin format](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/plugins). Native 2.5.3 was tested in an isolated profile: installation, enable/disable and update to 0.1.12 loaded one Skill and three hooks without diagnostics. The deprecated Python `kimi-cli` 1.x is a different product and cannot load this bundle; use the [official native installer](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/getting-started).
 
-Kimi loads instructions through `sessionStart.skill`; SessionStart/PostToolUse do not inject returned hook text. The Agent presents the full CLI result and saved JSON. For `kb plan` and HITL `tasks get/watch`, use a new absolute `--output` file so the Agent can read complete results when tool output is truncated. Existing files are never overwritten.
+Kimi loads instructions through `sessionStart.skill`. Kimi 2.5.3 and 2.6.3 do not consume PostToolUse returns, so the Agent follows the CLI output and Skill. Versions supporting `updatedToolOutput` can receive additional guidance after plan validation or export; this was verified in an isolated 2.9.0 canary runtime. When the output passed to the hook reaches 2,000 characters, the result is not replaced, preserving the original and falling back to the Skill. For `kb plan` and HITL `tasks get/watch`, use a new absolute `--output` file so the Agent can read complete results. Existing files are never overwritten.
 
 The shared Skill also handles the cloud-versus-local analysis choice without relying on a result hook. On hosts that consume result context, a successful CSV or JSON export adds a reminder; direct CLI invocations remain non-interactive.
 
