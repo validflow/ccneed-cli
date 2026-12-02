@@ -61,6 +61,64 @@ func TestRunStartsConversationWithFirstMessageAndBoundResources(t *testing.T) {
 	}
 }
 
+func TestRunStartsWithoutResourcesAndContinuesSameConversation(t *testing.T) {
+	var createCalls, turnCalls atomic.Int32
+	run := submitRunner(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/usight-agent/threads":
+			createCalls.Add(1)
+			checkEmptyInitialResources(t, r)
+			_, _ = fmt.Fprintf(w, `{"thread_id":%q,"kb_ids":[],"library_file_ids":[],"metadata_version":"0","resource_window_state":"initial"}`, taskThread)
+		case "/api/v1/usight-agent/threads/" + taskThread + "/turns":
+			turn := turnCalls.Add(1)
+			checkContinuingTurn(t, r, turn)
+			_, _ = fmt.Fprintf(w, `{"thread_id":%q,"turn_id":%q,"conversation_turn_idx":%d,"status":"pending","existing":false}`, taskThread, taskTurn, turn)
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL)
+		}
+	})
+	if code, output := run("run", "梳理研究方向"); code != 0 || !strings.Contains(output, taskThread) {
+		t.Fatalf("first turn exit=%d output=%s", code, output)
+	}
+	if code, output := run("run", "继续深入分析", "--thread-id", taskThread); code != 0 || !strings.Contains(output, taskThread) {
+		t.Fatalf("follow-up exit=%d output=%s", code, output)
+	}
+	if createCalls.Load() != 1 || turnCalls.Load() != 2 {
+		t.Fatalf("expected one conversation and two turns, create=%d turns=%d", createCalls.Load(), turnCalls.Load())
+	}
+}
+
+// checkEmptyInitialResources verifies that an unbound conversation sends empty resource lists.
+func checkEmptyInitialResources(t *testing.T, r *http.Request) {
+	t.Helper()
+	var body struct {
+		KBIDs   []int64  `json:"seed_kb_ids"`
+		FileIDs []string `json:"library_file_ids"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		t.Error(err)
+		return
+	}
+	if body.KBIDs == nil || body.FileIDs == nil || len(body.KBIDs) != 0 || len(body.FileIDs) != 0 {
+		t.Errorf("expected explicit empty initial resources: %+v", body)
+	}
+}
+
+// checkContinuingTurn verifies each turn's message in the original conversation.
+func checkContinuingTurn(t *testing.T, r *http.Request, turn int32) {
+	t.Helper()
+	var body struct {
+		Message string `json:"message"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		t.Error(err)
+		return
+	}
+	if (turn == 1 && body.Message != "梳理研究方向") || (turn == 2 && body.Message != "继续深入分析") {
+		t.Errorf("unexpected turn %d: %q", turn, body.Message)
+	}
+}
+
 func TestRunReclaimsEmptyConversationAfterDefiniteTurnRejection(t *testing.T) {
 	var deleted atomic.Int32
 	run := submitRunner(t, func(w http.ResponseWriter, r *http.Request) {

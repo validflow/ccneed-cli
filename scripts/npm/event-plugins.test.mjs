@@ -47,3 +47,17 @@ test('Pi exposes plan context without a pre-execution confirmation handler', () 
   assert.match(output.content.at(-1).text, /用户反馈/);
   assert.match(data.handlers.get('before_agent_start')({}, ctx).message.content, /实体词/);
 });
+
+test('OpenClaw and Pi pass successful export guidance through native result events', () => {
+  const data = fixture();
+  const value = JSON.stringify({ kb_id: 7, kb_name: '品牌', exported_at: '2026-11-26T00:00:00Z', format: 'csv', path: '/tmp/export.csv' });
+  const command = 'ccneed kb export --kb-id 7';
+  registerOpenClaw(data.api, data.options);
+  const ctx = { sessionKey: 'session', workspaceDir: data.cwd };
+  data.handlers.get('before_tool_call')({ toolName: 'exec', toolCallId: 'export', params: { command } }, ctx);
+  const output = data.handlers.get('tool_result_persist')({ toolName: 'exec', toolCallId: 'export', message: { content: [{ type: 'text', text: value }] } }, ctx);
+  assert.match(output.message.content.at(-1).text, /云端.*本地/);
+  const pi = fixture(); registerPi(pi.api, pi.options);
+  const result = pi.handlers.get('tool_result')({ toolName: 'bash', input: { command }, content: [{ type: 'text', text: value }] }, { cwd: pi.cwd, sessionManager: { getSessionId: () => 'pi-session' } });
+  assert.match(result.content.at(-1).text, /云端.*本地/);
+});

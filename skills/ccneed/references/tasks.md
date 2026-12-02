@@ -11,7 +11,9 @@ ccneed run "分析已选资料并生成报告" --kb-id KB_ID
 
 `--view` 为 `active` 或 `archived`，`--limit` 范围 1–200，仅显示近期窗口。标题用来帮助用户选择，后续调用以真实 `thread_id` 为准；同名会话有歧义时问用户。
 
-开启新会话时把第一句话和已有 `--kb-id`、`--file-id` 一起交给 `run`；`--title` 可选，未指定时服务端取首句作为标题。也可只绑定已上传文件，详见 [资源与产出](resources.md)。接收状态未知时先查列表/网站，不能盲目再开启。
+开启新会话时把第一句话和用户指定的已有 `--kb-id`、`--file-id` 一起交给 `run`；也可以只绑定知识库、只绑定已上传文件，或都不绑定。`--title` 可选，未指定时服务端取首句作为标题。已导出的 CSV 无需重新上传才能使用原知识库。接收状态未知时先查列表/网站，不能盲目再开启。
+
+新研究且用户未指定旧会话时新建；同一宿主对话中，明显延续刚才云端研究的提问、调整和新报告请求，自动使用已返回的真实 `thread_id` 继续，不因每次追问新建会话或重问分析方式。用户仅要求查看或导出已有报告时使用已有产物，不提交新回合。用户明确要求新会话或本地分析时尊重最新选择；无法判断是否延续时，询问用户。跨宿主对话恢复时查询已有会话，不仅凭标题相似或“最近一个”猜测；多项可能时让用户选择。
 
 ## 在已有会话提交一轮
 
@@ -19,7 +21,9 @@ ccneed run "分析已选资料并生成报告" --kb-id KB_ID
 ccneed run "分析已绑定资料并生成报告" --thread-id THREAD_UUID
 ```
 
-输入是用户此次明确委托的内容。首次 `run` 和后续 `run --thread-id` 都返回 `status: accepted`、`cloud_status`、`thread_id`、`turn_id`、`client_request_id`、`conversation_turn_idx`、`existing`，即云端已接收，不是分析完成。保存公开标识以继续观察同一回合；后续消息可在同一会话提交新回合，HITL 回答则用 `tasks reply` 而不是新建回合。
+输入是用户此次明确委托的内容。首次 `run` 和后续 `run --thread-id` 都返回 `status: accepted`、`cloud_status`、`thread_id`、`turn_id`、`client_request_id`、`conversation_turn_idx`、`existing`，即云端已接收，不是分析完成。保存公开标识以继续观察同一回合；后续消息可在同一会话提交新回合，HITL 回答则用 `tasks reply` 而不是新建回合。已有会话的 `run --thread-id` 不接受 `--kb-id` / `--file-id`；需要新增资料时先按[资源与产出](resources.md)查询和追加，不能把文件或知识库参数直接附在续聊命令上。
+
+用户追问时若上一轮仍在运行或状态不明，先查询该轮并说明状态，不把待确认的回答或不确定的提交误当成新一轮。若为 `waiting_user`，按真实 `pending_action`、用户回答和 schema 使用 `tasks reply`；不能替用户选择。新一轮明确完成后仍继续原会话，除非用户要求更换。
 
 CLI 在单次提交前保存按 origin/thread 隔离的不可变 request ID 与输入摘要，不保存输入正文或凭证。
 

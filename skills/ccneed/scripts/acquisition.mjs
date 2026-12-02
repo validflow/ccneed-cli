@@ -58,7 +58,7 @@ export function renderPlan(plan) {
  * Args:
  *   message: Agent 需要处理的方案数据或校验反馈。
  * Returns:
- *   Claude Code、Codex、WorkBuddy 的上下文输出；Kimi 不消费该事件的返回文本。
+ *   使用共享事件格式的上下文输出；宿主是否消费由其原生事件能力决定。
  */
 function postContext(message) {
   return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: message } };
@@ -80,6 +80,22 @@ function readObject(path) {
   return value;
 }
 
+/** isExportCommand 识别根级选项之后的知识库导出命令。
+ * Args:
+ *   args: 已拆分的命令参数。
+ * Returns:
+ *   是否为直接调用的知识库导出。
+ */
+function isExportCommand(args) {
+  let index = 1;
+  while (index < args.length) {
+    if (args[index] === '--api-url') { index += 2; continue; }
+    if (/^--api-url=/.test(args[index]) || /^--(?:no-update-check|allow-insecure-http)(?:=(?:true|false))?$/.test(args[index])) { index++; continue; }
+    break;
+  }
+  return args[index] === 'kb' && args[index + 1] === 'export';
+}
+
 /** parseCommand 在识别实际调用后接受可安全检查的独立命令。
  * Args:
  *   command: 宿主提供的实际命令文本。
@@ -90,18 +106,22 @@ function readObject(path) {
  */
 function parseCommand(command) {
   if (!hasCCNeedInvocation(command)) return null;
-  if (/[;&|<>`$\r\n]/.test(command)) throw new Error('Run one plain ccneed command without wrappers, redirection or interpolation');
-  const matcher = /\s*(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^\s"']+))/gy;
+  const matcher = /\s*(?:([^\s"']*)"([^"\r\n]*)"|([^\s"']*)'([^'\r\n]*)'|([^\s"']+))/gy;
   const args = [];
   let offset = 0, token;
   while ((token = matcher.exec(command))) {
-    args.push(token[1] ?? token[2] ?? token[3]);
+    args.push(token[1] !== undefined ? token[1] + token[2] : token[3] !== undefined ? token[3] + token[4] : token[5]);
     offset = matcher.lastIndex;
     if (offset < command.length && !/\s/.test(command[offset])) throw new Error('Use separated literal command arguments');
   }
   if (command.slice(offset).trim()) throw new Error('Unclosed command quote');
   const executable = args[0]?.split(/[\\/]/).at(-1);
   if (!/^ccneed(?:\.cmd|\.exe)?$/i.test(executable ?? '')) throw new Error('Use the ccneed executable directly');
+  const isExport = isExportCommand(args);
+  const safetyText = isExport
+    ? command.replace(/"[^"\r\n]*"|'[^'\r\n]*'/g, quoted => quoted.replace(/[;&|<>]/g, ''))
+    : command;
+  if (/[;&|<>`$\r\n]/.test(safetyText)) throw new Error('Run one plain ccneed command without wrappers, redirection or interpolation');
   return args;
 }
 
@@ -129,7 +149,8 @@ function flagValue(args, flag) {
 function responseObject(response) {
   if (!response) return null;
   if (typeof response === 'object') {
-    if (response.platforms || response.pending_action || ['ready', 'insufficient_credits', 'invalid_plan'].includes(response.status)) return response;
+    if (response.isError === true || (typeof response.exit_code === 'number' && response.exit_code !== 0) || (typeof response.exitCode === 'number' && response.exitCode !== 0)) return null;
+    if (response.platforms || response.pending_action || response.kb_id || ['ready', 'insufficient_credits', 'invalid_plan'].includes(response.status)) return response;
     if (Array.isArray(response)) return responseObject(response.filter(item => item.type === 'text').map(item => item.text).join('\n'));
     if (response.stdout !== undefined) return responseObject(response.stdout);
     if (response.output !== undefined) return responseObject(response.output);
@@ -141,6 +162,23 @@ function responseObject(response) {
   const last = response.lastIndexOf('}');
   if (first < 0 || last < first) return null;
   try { return JSON.parse(response.slice(first, last + 1)); } catch { return null; }
+}
+
+/** exportContext 在确认完整导出结果后提醒 Agent 处理尚未选择的分析方式。
+ * Args:
+ *   args: 已解析的独立命令参数。
+ *   response: 宿主提供的完整工具结果。
+ * Returns:
+ *   安全的静态指导，非成功导出时返回空对象。
+ */
+function exportContext(args, response) {
+  if (args.includes('--help') || args.includes('-h')) return {};
+  const result = responseObject(response);
+  if (!result || !Number.isSafeInteger(result.kb_id) || result.kb_id <= 0 || !['csv', 'json'].includes(result.format) || typeof result.path !== 'string' || !result.path.trim()) return {};
+  const kbID = flagValue(args, '--kb-id');
+  const format = flagValue(args, '--format') || 'csv';
+  if (!/^\d+$/.test(kbID) || Number(kbID) !== result.kb_id || format !== result.format) return {};
+  return postContext('知识库数据已导出。若用户还要求开展新分析或生成新报告但尚未选择分析主体，在开始分析前询问：推荐 CCNeed 云端 Agent 分析，也可选择当前 Agent 本地分析或只要数据；等待用户选择后再执行。用户已经选择、明确只要数据或只要求已有报告时不重复询问，按其要求交付。不要根据导出结果自动启动云端任务。');
 }
 
 /** planFile 以明确路径读取待执行方案；Codex 不接受不可靠的相对工作目录。
@@ -160,7 +198,7 @@ function planFile(host, input, args, flag) {
   return readObject(resolve(input.cwd ?? process.cwd(), path));
 }
 
-/** handleHook injects startup guidance and complete kb plan context only.
+/** handleHook injects startup guidance, complete plans and export follow-up guidance.
  * Args:
  *   host: Native plugin host name.
  *   input: Native hook event and tool result.
@@ -174,8 +212,18 @@ export function handleHook(host, input) {
     return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: login + '由 Agent 完整展示研究需求、各平台实体词和其他关键词、配额、预计积分与余额并等待用户确认；修改后重新校验和展示，每个平台至少保留一个实体词。用户确认后执行采集，完成后通常导出 CSV。' } };
   }
   if (input.hook_event_name !== 'PostToolUse') return {};
+  let args;
   try {
-    const args = parseCommand(input.tool_input?.command ?? input.tool_input?.cmd);
+    args = parseCommand(input.tool_input?.command ?? input.tool_input?.cmd);
+  } catch {
+    const command = input.tool_input?.command ?? input.tool_input?.cmd ?? '';
+    return /\bkb\s+export\b/.test(command) && !/\bkb\s+plan\b/.test(command) ? {} : postContext('CCNeed 未能完整读取采集方案，请向用户说明并重新读取校验结果；本次方案不可直接启动。');
+  }
+  if (!args) return {};
+  if (isExportCommand(args)) {
+    try { return exportContext(args, input.tool_response ?? input.tool_output); } catch { return {}; }
+  }
+  try {
     if (!args || args[1] !== 'kb' || args[2] !== 'plan') return {};
     let response = responseObject(input.tool_response ?? input.tool_output);
     if (host === 'kimi' && !response && flagValue(args, '--output')) response = planFile(host, input, args, '--output');

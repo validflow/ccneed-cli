@@ -45,6 +45,8 @@ The bundled manifest follows the [documented plugin format](https://www.kimi.com
 
 Kimi loads instructions through `sessionStart.skill`; SessionStart/PostToolUse do not inject returned hook text. The Agent presents the full CLI result and saved JSON. For `kb plan` and HITL `tasks get/watch`, use a new absolute `--output` file so the Agent can read complete results when tool output is truncated. Existing files are never overwritten.
 
+The shared Skill also handles the cloud-versus-local analysis choice without relying on a result hook. On hosts that consume result context, a successful CSV or JSON export adds a reminder; direct CLI invocations remain non-interactive.
+
 ## Additional host requirements
 
 - **OpenClaw and Pi:** load CCNeed through the native plugin manager.

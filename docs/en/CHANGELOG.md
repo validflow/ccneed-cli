@@ -2,6 +2,12 @@
 
 English · [中文](../zh/CHANGELOG.md)
 
+## 0.1.19
+
+- When analysis is requested without an execution choice, the Agent offers CCNeed cloud analysis, local analysis or data only, recommending cloud analysis while respecting the user's choice.
+- After a successful knowledge-base export, compatible native result hooks remind the Agent to check the choice. Other hosts follow the same shared Skill; direct CLI export stays non-interactive.
+- Follow-up questions, analysis changes and report requests continue the same cloud conversation. Additional resources follow the server-owned window; new conversations can still start without a knowledge base or file.
+
 ## 0.1.18
 
 - Simplify collection confirmation: the Agent presents the `kb plan` result and starts after user confirmation. Cloud HITL replies convey the user's answer.

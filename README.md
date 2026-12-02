@@ -100,6 +100,10 @@ ccneed kb export --kb-id KB_ID --format json
 
 For new data, your agent prepares a plan with `kb plan`, presents it conversationally and runs `kb start` after your confirmation. Once collection and tagging finish, the Agent normally exports and delivers CSV automatically; requested formats and destinations take priority. See [collection instructions](skills/ccneed/references/acquisition.md).
 
+When you request analysis without choosing where it runs, the Agent offers CCNeed cloud analysis (recommended), local analysis by your Agent, or data only. An explicit choice is respected; exporting data directly never starts analysis.
+
+Follow-up questions about the same cloud research continue the original conversation. You can start a new conversation with or without resources; adding resources to an existing conversation follows the server's resource window.
+
 For cloud analysis, start a conversation with your first question and the knowledge-base ID. To bind a file too, upload it first and use the returned file ID:
 
 ```bash

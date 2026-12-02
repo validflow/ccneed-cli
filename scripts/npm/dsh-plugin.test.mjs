@@ -59,3 +59,12 @@ test('DSH injects complete plan context and preserves prior native decisions', a
 test('DSH bundle patch resolves its native module from the npm package', () => {
   assert.match(readFileSync(join(root, 'plugins/dsh/cordis.patch.yml'), 'utf8'), /@validflow\/ccneed-cli\/plugins\/dsh\/index\.mjs/);
 });
+test('DSH passes successful export guidance through its native result event', async t => {
+  const f = fixture(t);
+  const call = f.execution('ccneed kb export --kb-id 7');
+  const text = JSON.stringify({ kb_id: 7, kb_name: '品牌', exported_at: '2026-11-26T00:00:00Z', format: 'csv', path: '/tmp/export.csv' });
+  const result = { isError: false, value: { kind: 'foreground', stdout: { text } } };
+  const output = await f.post(call, result);
+  assert.match(output.additionalContexts[0].content[0].text, /云端.*本地/);
+  assert.deepEqual(await f.post(call, { ...result, isError: true }), { kind: 'accept' });
+});
