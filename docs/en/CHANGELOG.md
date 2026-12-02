@@ -2,6 +2,10 @@
 
 English · [中文](../zh/CHANGELOG.md)
 
+## 0.1.20
+
+- Deliver plan and export guidance through Kimi's native tool-output hook when supported, preserving the original result. Older versions and truncated results continue to use the shared Skill and complete plan snapshots.
+
 ## 0.1.19
 
 - When analysis is requested without an execution choice, the Agent offers CCNeed cloud analysis, local analysis or data only, recommending cloud analysis while respecting the user's choice.

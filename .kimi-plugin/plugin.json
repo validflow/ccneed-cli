@@ -1,6 +1,6 @@
 {
   "name": "ccneed",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "description": "CCNeed collection plans, knowledge-base data export and cloud research with Kimi native permissions.",
   "skills": "./skills",
   "sessionStart": {
