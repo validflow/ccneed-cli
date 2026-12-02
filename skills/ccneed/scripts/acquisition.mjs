@@ -252,11 +252,26 @@ export async function runHookFromStdin(host) {
       if (size > 4 * 1024 * 1024) throw new Error('Hook input too large');
       chunks.push(chunk);
     }
-    process.stdout.write(JSON.stringify(handleHook(host, JSON.parse(Buffer.concat(chunks).toString('utf8')))) + '\n');
+    const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    const result = handleHook(host, input);
+    process.stdout.write(JSON.stringify(host === 'kimi' && input.hook_event_name === 'PostToolUse' && Object.hasOwn(input, 'tool_output') ? kimiToolOutput(input.tool_output, result) : result) + '\n');
   } catch {
     process.stderr.write('CCNeed hook input could not be verified; collection must not proceed.\n');
     process.exitCode = 2;
   }
+}
+
+/** kimiToolOutput preserves complete native tool output when adding guidance.
+ * Args:
+ *   output: Kimi's possibly truncated tool output.
+ *   result: Shared hook guidance for the completed action.
+ * Returns:
+ *   Kimi's native output replacement, or an empty result if output may be incomplete.
+ */
+function kimiToolOutput(output, result) {
+  const context = result.hookSpecificOutput?.additionalContext;
+  if (typeof output !== 'string' || output.length >= 2000 || typeof context !== 'string' || !context) return {};
+  return { hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: `${output}\n\n[CCNeed guidance]\n${context}` } };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

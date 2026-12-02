@@ -43,7 +43,7 @@ Claude Code、Codex、WorkBuddy 使用本地 marketplace `ccneed` 和插件 `ccn
 
 包内 manifest 遵循[官方插件文档](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/plugins)。已用原生 2.5.3 的隔离 profile 验证安装、启停和更新到 0.1.12：识别 1 个 Skill、3 个 hooks，无加载错误。已停维的 Python `kimi-cli` 1.x 是不同产品，不能加载这套插件；请使用[官方原生安装器](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/getting-started)。
 
-Kimi 通过 `sessionStart.skill` 加载说明，SessionStart/PostToolUse 不注入返回的 Hook 文本。Agent 依据 CLI 完整结果和保存的 JSON 展示方案。`kb plan` 和处理 HITL 的 `tasks get/watch` 使用新的绝对 `--output` 文件，方便 Agent 在工具输出截断时读取完整结果。不会覆盖已有文件。
+Kimi 通过 `sessionStart.skill` 加载说明。Kimi 2.5.3 和 2.6.3 不接收 PostToolUse 的返回内容，由 Agent 依据 CLI 输出和 Skill 执行；支持 `updatedToolOutput` 的 Kimi 版本可在方案校验或导出后收到附加说明。已在 2.9.0 canary 隔离运行时验证。为保留完整结果，当传给 Hook 的输出达到 2000 字符时不替换结果，继续使用 Skill 兜底。`kb plan` 和处理 HITL 的 `tasks get/watch` 使用新的绝对 `--output` 文件，方便 Agent 读取完整结果。不会覆盖已有文件。
 
 共享 Skill 不依赖结果 Hook，也会处理云端或本地分析方式选择。支持注入结果上下文的宿主在 CSV/JSON 导出成功后额外收到提醒；直接调用 CLI 仍保持非交互。
 
