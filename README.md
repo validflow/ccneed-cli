@@ -118,7 +118,7 @@ The [Agent Skill](skills/ccneed/SKILL.md) covers the remaining commands, includi
 | What you need | Command |
 | --- | --- |
 | 💳 Check credits and subscription | `ccneed account overview` |
-| 🌐 Discover collection platforms | `ccneed kb platforms` |
+| 🌐 Discover collection platforms and their supported settings | `ccneed kb platforms` |
 | 📚 Explore knowledge bases | `ccneed kb list` |
 | 📝 Prepare a collection plan | `ccneed kb plan --plan-file plan.json --output prepared.json` |
 | 📤 Export knowledge-base data | `ccneed kb export --kb-id KB_ID --format csv` |

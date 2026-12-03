@@ -118,7 +118,7 @@ ccneed run "研究 iPhone 18 的相关讨论并生成报告" --kb-id KB_ID --fil
 | 想做什么 | 命令 |
 | --- | --- |
 | 💳 查看积分、订阅 | `ccneed account overview` |
-| 🌐 查询可采集平台 | `ccneed kb platforms` |
+| 🌐 查询可采集平台及支持的设置 | `ccneed kb platforms` |
 | 📚 查看知识库 | `ccneed kb list` |
 | 📝 准备采集方案 | `ccneed kb plan --plan-file plan.json --output prepared.json` |
 | 📤 导出知识库数据 | `ccneed kb export --kb-id KB_ID --format csv` |

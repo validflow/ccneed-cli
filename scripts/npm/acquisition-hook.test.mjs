@@ -104,3 +104,18 @@ test('platform target, credits, and adjustments survive plan rendering', () => {
   const text = renderPlan({ ...plan, adjustments: ['缩量至目标'] });
   for (const value of ['微博', '50', '100', '缩量至目标', '实体词', '其他关键词']) assert.ok(text.includes(value));
 });
+
+test('confirmed plan displays all global collection preferences', () => {
+  const text = renderPlan({ ...plan, content_scope: 'all', collection_media: 'image_text', collection_sort: 'hotest' });
+  for (const value of ['帖子和评论', '图文', '最热', '品牌', '体验']) assert.ok(text.includes(value), value);
+});
+
+test('confirmed plan discloses platform sorting fallback', () => {
+  const text = renderPlan({ ...plan, content_scope: 'all', collection_media: 'all', collection_sort: 'most_interactions', collection_notices: [{ platform: 'weibo', kind: 'post_sort', requested: 'interactions', applied: 'hot', reason: 'unsupported_sort' }] });
+  assert.match(text, /微博.*热/);
+});
+
+test('confirmed plan discloses split collection sources', () => {
+  const text = renderPlan({ ...plan, collection_notices: [{ platform: 'weibo', kind: 'allocation', applied: 'balanced_sources' }] });
+  assert.match(text, /微博.*分别采集/);
+});

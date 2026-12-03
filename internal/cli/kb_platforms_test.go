@@ -37,6 +37,16 @@ func TestKBPlatformsReadsCurrentServerListWithoutLocalPlatformEnum(t *testing.T)
 	}
 }
 
+func TestKBPlatformsPreservesServerCollectionCapabilities(t *testing.T) {
+	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, `{"platforms":["youtube"],"collection_capabilities":{"youtube":{"name":"YouTube","allowed_media":["video"],"allowed_content_scopes":["post","comment","all"],"allowed_sorts":["newest","hotest","most_interactions"]}}}`)
+	}, "kb", "platforms")
+	var result map[string]json.RawMessage
+	if code != 0 || json.Unmarshal([]byte(output), &result) != nil || len(result["collection_capabilities"]) == 0 || !strings.Contains(string(result["collection_capabilities"]), `"video"`) {
+		t.Fatalf("exit=%d output=%s", code, output)
+	}
+}
+
 func TestKBPlatformsValidatesResponseAndKeepsAnExplicitEmptyList(t *testing.T) {
 	for _, scenario := range []struct {
 		name string
@@ -44,12 +54,14 @@ func TestKBPlatformsValidatesResponseAndKeepsAnExplicitEmptyList(t *testing.T) {
 		want string
 		exit int
 	}{
-		{"empty", `{"platforms":[]}`, `"platforms":[]`, 0},
+		{"empty", `{"platforms":[]}`, `"platforms": []`, 0},
 		{"missing", `{}`, `"code":"invalid_response"`, 1},
 		{"null", `{"platforms":null}`, `"code":"invalid_response"`, 1},
 		{"wrong type", `{"platforms":[1]}`, `"code":"invalid_response"`, 1},
 		{"blank id", `{"platforms":[""]}`, `"code":"invalid_response"`, 1},
 		{"invalid id", `{"platforms":["../private-value"]}`, `"code":"invalid_response"`, 1},
+		{"missing platform capability", `{"platforms":["youtube"],"collection_capabilities":{"xhs":{"name":"小红书","allowed_media":["all"],"allowed_content_scopes":["all"],"allowed_sorts":["hotest"]}}}`, `"code":"invalid_response"`, 1},
+		{"empty media choices", `{"platforms":["youtube"],"collection_capabilities":{"youtube":{"name":"YouTube","allowed_media":[],"allowed_content_scopes":["all"],"allowed_sorts":["hotest"]}}}`, `"code":"invalid_response"`, 1},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			code, output := runTaskCommand(t, func(w http.ResponseWriter, _ *http.Request) {
