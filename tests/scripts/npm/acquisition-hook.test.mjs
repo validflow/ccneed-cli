@@ -76,6 +76,20 @@ test('missing or incomplete output does not become a valid plan', () => {
   assert.match(handleHook('claude', { ...input, tool_response: JSON.stringify({ ...plan, platforms: [] }) }).hookSpecificOutput.additionalContext, /未能完整/);
   assert.throws(() => renderPlan({ ...plan, platforms: [{ ...plan.platforms[0], entity_keywords: [] }] }));
 });
+test('plan help does not produce missing-plan guidance', () => {
+  for (const host of hosts) {
+    for (const flag of ['--help', '-h', '--help=true', '-h=true']) {
+      const event = { hook_event_name: 'PostToolUse', tool_input: { command: `ccneed kb plan ${flag}` }, tool_response: 'Usage: ccneed kb plan [flags]' };
+      assert.deepEqual(handleHook(host, event), {}, `${host}: ${flag}`);
+    }
+  }
+});
+test('plan flag values and disabled help still require a complete plan', () => {
+  for (const command of ['ccneed kb plan --plan-file --help', 'ccneed kb plan --output -h', 'ccneed kb plan --help=false', 'ccneed kb plan -- --help']) {
+    const event = { hook_event_name: 'PostToolUse', tool_input: { command }, tool_response: '' };
+    assert.match(handleHook('codex', event).hookSpecificOutput.additionalContext, /未收到完整/, command);
+  }
+});
 test('Kimi reads a complete snapshot after truncated output', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ccneed-snapshot-'));
   const path = join(directory, 'plan.json');

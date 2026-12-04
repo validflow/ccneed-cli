@@ -2,6 +2,10 @@
 
 English · [中文](../zh/CHANGELOG.md)
 
+## 0.1.22
+
+- Avoid misleading missing-plan warnings when viewing collection plan help; preserve validation guidance for actual plan requests.
+
 ## 0.1.21
 
 - Show server-provided platform collection choices and include global collection settings and platform sorting differences in plan confirmation. Requires a compatible Club deployment.
