@@ -1,6 +1,6 @@
 {
   "name": "@validflow/ccneed-cli",
-  "version": "0.1.21",
+  "version": "0.1.22",
   "private": false,
   "description": "CCNeed cloud agent command-line integration",
   "license": "MIT",

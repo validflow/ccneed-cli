@@ -109,6 +109,29 @@ function isExportCommand(args) {
   return args[index] === 'kb' && args[index + 1] === 'export';
 }
 
+/** isPlanHelp 判断方案命令是否真正启用了帮助选项，而不是将其作为参数值。
+ * Args:
+ *   args: 已拆分的独立命令参数。
+ * Returns:
+ *   帮助选项最终启用时返回 true。
+ */
+function isPlanHelp(args) {
+  let enabled = false;
+  for (let i = 3; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--') break;
+    if (['--plan-file', '--output', '--api-url'].includes(arg)) { i++; continue; }
+    if (arg === '--help' || arg === '-h') enabled = true;
+    else if (/^(?:--help|-h)=/.test(arg)) {
+      const value = arg.slice(arg.indexOf('=') + 1);
+      if (/^(?:1|t|T|true|TRUE|True)$/.test(value)) enabled = true;
+      else if (/^(?:0|f|F|false|FALSE|False)$/.test(value)) enabled = false;
+      else return false;
+    }
+  }
+  return enabled;
+}
+
 /** parseCommand 在识别实际调用后接受可安全检查的独立命令。
  * Args:
  *   command: 宿主提供的实际命令文本。
@@ -237,7 +260,7 @@ export function handleHook(host, input) {
     try { return exportContext(args, input.tool_response ?? input.tool_output); } catch { return {}; }
   }
   try {
-    if (!args || args[1] !== 'kb' || args[2] !== 'plan') return {};
+    if (!args || args[1] !== 'kb' || args[2] !== 'plan' || isPlanHelp(args)) return {};
     let response = responseObject(input.tool_response ?? input.tool_output);
     if (host === 'kimi' && !response && flagValue(args, '--output')) response = planFile(host, input, args, '--output');
     if (!response) return postContext('未收到完整采集校验结果，请向用户说明并重新准备方案；本次不能启动。');
