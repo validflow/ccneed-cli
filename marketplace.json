@@ -1,6 +1,6 @@
 {
   "name": "ccneed",
   "plugins": [
-    { "name": "ccneed", "source": "./", "version": "0.1.20", "description": "CCNeed collection and cloud research" }
+    { "name": "ccneed", "source": "./", "version": "0.1.21", "description": "CCNeed collection and cloud research" }
   ]
 }

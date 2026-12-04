@@ -2,6 +2,10 @@
 
 English · [中文](../zh/CHANGELOG.md)
 
+## 0.1.21
+
+- Show server-provided platform collection choices and include global collection settings and platform sorting differences in plan confirmation. Requires a compatible Club deployment.
+
 ## 0.1.20
 
 - Deliver plan and export guidance through Kimi's native tool-output hook when supported, preserving the original result. Older versions and truncated results continue to use the shared Skill and complete plan snapshots.

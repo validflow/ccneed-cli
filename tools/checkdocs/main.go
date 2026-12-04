@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/validflow/ccneed-cli/internal/checkdocs"
 )
 
 // main 执行仓库注释门禁，失败时返回非零退出码。
@@ -59,7 +61,7 @@ func scan(root string) ([]string, error) {
 		if parseErr != nil {
 			return parseErr
 		}
-		for _, violation := range checkFile(positions, file) {
+		for _, violation := range checkdocs.CheckFile(positions, file) {
 			violations = append(violations, path+": "+violation)
 		}
 		return nil
