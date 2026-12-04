@@ -37,6 +37,8 @@ CLI 与宿主 Skill 使用同一套命名约定：新增 Skill 能力用 `feat(s
 
 `cmd/ccneed` 只放进程入口；命令解析放 `internal/cli`。API 客户端、凭证存储、输出与下载按真实需求逐步增加独立模块，不提前创建空目录或通用框架。
 
+测试统一放在 `tests/`，按被测代码的目录组织：例如 `internal/cli/` 对应 `tests/internal/cli/`，`scripts/npm/` 对应 `tests/scripts/npm/`。Go 测试使用外部测试包和模块公开接口，共享测试辅助代码放在对应测试包内，不为测试暴露产品内部实现。运行全部 Go 测试使用 `go test ./...`，单模块例如 `go test ./tests/internal/cli`；JavaScript 测试使用 `npm test`，自动发现各层测试文件。质量门禁按跨包方式统计 Go 覆盖率，保证迁移后的测试仍计入功能代码。
+
 开发工具位于 `tools/`；不能成为 CLI 的运行时依赖。宿主 Skill 放在 `../../skills/ccneed/SKILL.md`，只维护一份中文说明。`.claude-plugin`、`.codex-plugin`、`.codebuddy-plugin`、`.kimi-plugin` 引用统一 Skill 与 `hooks/` 中的宿主配置；原生管理器管理缓存、启停及卸载，全局 npm 包提供 CLI 和同版本插件源。准备发版时同步 `package.json`、四个插件 manifest 与 marketplace 版本。安装器保留自定义 Skill/设置，并逐宿主报告未完成或失败状态；真实加载仍需验收。
 
 根目录保留中英文 README，以及 GitHub 可识别的贡献与安全入口；详细说明按 `docs/en/`、`docs/zh/` 归档。`.codex/` 与 `.agents/skills/` 中的维护者审查配置只保存在本地并忽略；`.agents/plugins/marketplace.json` 是 Codex 产品入口，继续跟踪。

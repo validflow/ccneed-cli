@@ -75,6 +75,6 @@
   ],
   "scripts": {
     "postinstall": "node scripts/npm/install.mjs",
-    "test": "node --test scripts/release/*.test.mjs scripts/npm/*.test.mjs scripts/review/*.test.mjs"
+    "test": "node --test"
   }
 }
