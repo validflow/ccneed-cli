@@ -245,7 +245,7 @@ export function handleHook(host, input) {
   if (!hosts.includes(host)) return {};
   if (input.hook_event_name === 'SessionStart') {
     const login = `当前原生宿主为 ${host}。需要登录时使用 ccneed auth login --agent ${host} --no-update-check；完成授权时只运行原有 --complete 命令，不重复传 --agent。 `;
-    return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: login + '由 Agent 完整展示研究需求、全局采集范围、内容形式和排序、各平台实体词和其他关键词、配额、预计积分与余额并等待用户确认；修改后重新校验和展示，每个平台至少保留一个实体词。用户确认后执行采集，完成后通常导出 CSV。' } };
+    return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: login + '发起调研分析时优先用 ccneed kb list 检查已有知识库，已有满足需求的库直接复用，缺少相关社媒库时提醒用户是否爬取建库；分析优先推荐 CCNeed 云端 Agent，仅在用户明确要求时走本地分析并导出数据。由 Agent 完整展示研究需求、全局采集范围、内容形式和排序、各平台实体词和其他关键词、配额、预计积分与余额并等待用户确认；修改后重新校验和展示，每个平台至少保留一个实体词。用户确认后执行采集，完成后通常导出 CSV；云端返回选库（kb_selection）或采集确认时亦须完整展示并等待用户决定。' } };
   }
   if (input.hook_event_name !== 'PostToolUse') return {};
   let args;

@@ -60,6 +60,6 @@ T1/T2/T3 是宿主与平台的内部字段，不向用户解释术语或逐词�
 
 ## 云端 Agent 对话中的采集
 
-`tasks get/watch` 返回采集类 `waiting_user` 时，Agent 完整读取 `pending_action.suggested`，展示需求、平台、配额与积分并等待用户确认；Kimi 用绝对 `--output` 快照保留全文。按当前 `resume_schema` 提交用户的批准、拒绝或修改意见；方案修改后重新校验、展示并确认。之后沿用同一回合取得真实 KB ID、等待采集完成并导出；缺少 KB ID 时说明情况，不按名称猜测。
+`tasks get/watch` 返回采集类 `waiting_user` 时，Agent 完整读取 `pending_action.suggested`，展示需求、平台、配额与积分并等待用户确认；Kimi 用绝对 `--output` 快照保留全文。按当前 `resume_schema` 提交用户的批准、拒绝或修改意见；方案修改后重新校验、展示并确认。批准后云端会进入 `waiting_external` 执行后台采集与入库，并在完成后自动绑定到当前会话继续同一回合的分析或报告；沿用同一回合有界观察 `tasks watch` / `tasks get` 直至 `completed` 交付结果，不重开新回合。仅当用户额外要求导出 CSV/JSON 原始数据时，在采集绑定完成后通过 `ccneed threads resources --thread-id THREAD_UUID` 读取已绑定的真实 KB ID 再执行 `kb export`；缺少 KB ID 时说明情况，不按名称猜测。
 
-其他 AskUser 澄清仍按[会话与任务](tasks.md)处理，不把所有 HITL 都改成采集授权。
+其他 AskUser 澄清与云端选库（`kb_selection`）仍按[会话与任务](tasks.md)处理，不把所有 HITL 都改成采集授权。

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -132,4 +132,24 @@ test('confirmed plan discloses platform sorting fallback', () => {
 test('confirmed plan discloses split collection sources', () => {
   const text = renderPlan({ ...plan, collection_notices: [{ platform: 'weibo', kind: 'allocation', applied: 'balanced_sources' }] });
   assert.match(text, /微博.*分别采集/);
+});
+
+test('SessionStart and skill docs enforce kb-discovery-first and cloud HITL handoff', () => {
+  for (const host of hosts) {
+    const context = handleHook(host, { hook_event_name: 'SessionStart' }).hookSpecificOutput.additionalContext;
+    assert.match(context, /ccneed kb list/);
+    assert.match(context, /是否爬取/);
+    assert.match(context, /云端/);
+    assert.match(context, /kb_selection/);
+  }
+  const skill = readFileSync(new URL('../../../skills/ccneed/SKILL.md', import.meta.url), 'utf8');
+  const tasks = readFileSync(new URL('../../../skills/ccneed/references/tasks.md', import.meta.url), 'utf8');
+  const acquisition = readFileSync(new URL('../../../skills/ccneed/references/acquisition.md', import.meta.url), 'utf8');
+  assert.match(skill, /ccneed kb list/);
+  assert.match(skill, /优先并推荐 CCNeed 云端 Agent 分析/);
+  assert.match(skill, /不能跳过社媒采集直接靠宿主记忆或本地搜索自问自答/);
+  assert.match(tasks, /waiting_external/);
+  assert.match(tasks, /kb_selection/);
+  assert.match(acquisition, /waiting_external/);
+  assert.match(acquisition, /threads resources/);
 });
