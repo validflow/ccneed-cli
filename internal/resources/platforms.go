@@ -2,7 +2,9 @@ package resources
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"net/url"
 	"regexp"
 
 	"github.com/validflow/ccneed-cli/internal/api"
@@ -15,6 +17,7 @@ type PlatformListing struct {
 	Platforms              []string                      `json:"platforms"`
 	CollectionCapabilities map[string]PlatformCapability `json:"collection_capabilities,omitempty"`
 	CollectionOptionLabels map[string]map[string]string  `json:"collection_option_labels,omitempty"`
+	PlatformProfiles       map[string]json.RawMessage    `json:"platform_profiles,omitempty"`
 }
 
 // PlatformCapability 包含服务端公布的平台采集选项。
@@ -33,14 +36,15 @@ type PlatformCapability struct {
 //
 // Returns:
 //
-//	服务端返回的平台列表，或安全错误；显式空列表表示当前没有可用平台。
+//	服务端返回的平台列表及可选的平台能力与画像，或安全错误；显式空列表表示当前没有可用平台。
 //
 // Errors:
 //
 //	认证、传输、缺少列表或平台 ID 格式无效时失败，不回退到内置平台。
 func (c *Client) AvailablePlatforms(ctx context.Context) (PlatformListing, error) {
 	var result PlatformListing
-	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/insightflow/available-platforms", nil, nil, &result); err != nil {
+	query := url.Values{"include_profiles": {"true"}}
+	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/insightflow/available-platforms", query, nil, &result); err != nil {
 		return PlatformListing{}, err
 	}
 	if result.Platforms == nil {
@@ -56,8 +60,17 @@ func (c *Client) AvailablePlatforms(ctx context.Context) (PlatformListing, error
 				return PlatformListing{}, &api.Error{Code: "invalid_response"}
 			}
 		}
+		if result.PlatformProfiles != nil {
+			profile, ok := result.PlatformProfiles[id]
+			if !ok || len(profile) == 0 {
+				return PlatformListing{}, &api.Error{Code: "invalid_response"}
+			}
+		}
 	}
 	if result.CollectionCapabilities != nil && len(result.CollectionCapabilities) != len(result.Platforms) {
+		return PlatformListing{}, &api.Error{Code: "invalid_response"}
+	}
+	if result.PlatformProfiles != nil && len(result.PlatformProfiles) != len(result.Platforms) {
 		return PlatformListing{}, &api.Error{Code: "invalid_response"}
 	}
 	return result, nil

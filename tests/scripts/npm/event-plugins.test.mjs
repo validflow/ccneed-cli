@@ -45,7 +45,7 @@ test('Pi exposes plan context without a pre-execution confirmation handler', () 
   assert.equal(data.handlers.has('tool_call'), false);
   const output = data.handlers.get('tool_result')({ toolName: 'bash', input: { command: 'ccneed kb plan --file input.json' }, content: [{ type: 'text', text: JSON.stringify(data.plan) }] }, ctx);
   assert.match(output.content.at(-1).text, /用户反馈/);
-  assert.match(data.handlers.get('before_agent_start')({}, ctx).message.content, /实体词/);
+  assert.match(data.handlers.get('before_agent_start')({}, ctx).message.content, /关键词/);
 });
 
 test('OpenClaw and Pi pass successful export guidance through native result events', () => {

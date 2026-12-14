@@ -74,7 +74,8 @@ test('missing or incomplete output does not become a valid plan', () => {
   const input = { hook_event_name: 'PostToolUse', tool_input: { command: 'ccneed kb plan --plan-file input.json' } };
   assert.match(handleHook('claude', input).hookSpecificOutput.additionalContext, /未收到完整/);
   assert.match(handleHook('claude', { ...input, tool_response: JSON.stringify({ ...plan, platforms: [] }) }).hookSpecificOutput.additionalContext, /未能完整/);
-  assert.throws(() => renderPlan({ ...plan, platforms: [{ ...plan.platforms[0], entity_keywords: [] }] }));
+  assert.throws(() => renderPlan({ ...plan, platforms: [{ platform: 'weibo', quota: 50, entity_keywords: [], other_keywords: [] }] }));
+  assert.throws(() => renderPlan({ ...plan, platforms: [{ platform: 'weibo', quota: 50, keywords: [] }] }));
 });
 test('plan help does not produce missing-plan guidance', () => {
   for (const host of hosts) {
@@ -116,7 +117,31 @@ test('plan context treats returned text as data and does not expose internal fie
 
 test('platform target, credits, and adjustments survive plan rendering', () => {
   const text = renderPlan({ ...plan, adjustments: ['缩量至目标'] });
-  for (const value of ['微博', '50', '100', '缩量至目标', '实体词', '其他关键词']) assert.ok(text.includes(value));
+  for (const value of ['微博', '品牌', '体验', '50', '100', '缩量至目标', '| 平台 | 关键词 | 采集目标（条） |']) assert.ok(text.includes(value), value);
+  assert.ok(!text.includes('实体词'));
+});
+
+test('flat keywords and cloud search_plan without entity anchor render cleanly', () => {
+  const flatText = renderPlan({
+    status: 'ready',
+    research_requirement: 'GTA6 评价',
+    platforms: [{ platform: 'bilibili', quota: 100, keywords: ['GTA6 评价', 'GTA6 预告解析'] }],
+    estimated_credits: 100,
+    balance: 500,
+  });
+  for (const value of ['哔哩哔哩', 'GTA6 评价、GTA6 预告解析', '100']) assert.ok(flatText.includes(value), value);
+
+  const cloudCardText = renderPlan({
+    kb_description: 'GTA6 玩家讨论',
+    quotas: { reddit: 100 },
+    search_plan: [
+      { platform: 'reddit', keyword: 'GTA 6 review', tier: 1, quota: 50, strategy_rationale: '' },
+      { platform: 'reddit', keyword: 'GTA 6 expectations', tier: 1, quota: 50, strategy_rationale: '' },
+    ],
+    estimated_credits: 100,
+    balance: 500,
+  });
+  for (const value of ['Reddit', 'GTA 6 review、GTA 6 expectations', '100']) assert.ok(cloudCardText.includes(value), value);
 });
 
 test('confirmed plan displays all global collection preferences', () => {
