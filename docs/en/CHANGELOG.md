@@ -2,6 +2,11 @@
 
 English · [中文](../zh/CHANGELOG.md)
 
+## 0.1.23
+
+- Guide hosts to check existing knowledge bases (`ccneed kb list`) before starting new research, reuse matching knowledge bases directly, and ask whether to collect social-media data when none match instead of skipping collection.
+- Keep CCNeed cloud analysis as the preferred recommendation, export for local analysis only when explicitly requested, and document cloud `kb_selection` (`SelectKBs`) and `waiting_external` turn states alongside updated cloud collection follow-up guidance.
+
 ## 0.1.22
 
 - Avoid misleading missing-plan warnings when viewing collection plan help; preserve validation guidance for actual plan requests.
