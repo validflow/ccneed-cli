@@ -47,33 +47,83 @@ func (c *Client) AvailablePlatforms(ctx context.Context) (PlatformListing, error
 	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/insightflow/available-platforms", query, nil, &result); err != nil {
 		return PlatformListing{}, err
 	}
-	if result.Platforms == nil {
-		return PlatformListing{}, &api.Error{Code: "invalid_response"}
-	}
-	for _, id := range result.Platforms {
-		if !platformID.MatchString(id) {
-			return PlatformListing{}, &api.Error{Code: "invalid_response"}
-		}
-		if result.CollectionCapabilities != nil {
-			capability, ok := result.CollectionCapabilities[id]
-			if !ok || !validPlatformCapability(capability) {
-				return PlatformListing{}, &api.Error{Code: "invalid_response"}
-			}
-		}
-		if result.PlatformProfiles != nil {
-			profile, ok := result.PlatformProfiles[id]
-			if !ok || len(profile) == 0 {
-				return PlatformListing{}, &api.Error{Code: "invalid_response"}
-			}
-		}
-	}
-	if result.CollectionCapabilities != nil && len(result.CollectionCapabilities) != len(result.Platforms) {
-		return PlatformListing{}, &api.Error{Code: "invalid_response"}
-	}
-	if result.PlatformProfiles != nil && len(result.PlatformProfiles) != len(result.Platforms) {
+	if !validPlatformListing(result) {
 		return PlatformListing{}, &api.Error{Code: "invalid_response"}
 	}
 	return result, nil
+}
+
+// validPlatformListing 校验平台列表及其附带的能力矩阵与平台画像完整性。
+//
+// Args:
+//
+//	listing: 服务端返回的平台清单。
+//
+// Returns:
+//
+//	所有平台 ID 合法且可选能力/画像映射与平台列表一致时为真。
+func validPlatformListing(listing PlatformListing) bool {
+	if listing.Platforms == nil {
+		return false
+	}
+	for _, id := range listing.Platforms {
+		if !platformID.MatchString(id) {
+			return false
+		}
+	}
+	return validPlatformCapabilities(listing.Platforms, listing.CollectionCapabilities) &&
+		validPlatformProfiles(listing.Platforms, listing.PlatformProfiles)
+}
+
+// validPlatformCapabilities 检查可选平台采集能力映射是否与平台列表一致。
+//
+// Args:
+//
+//	platforms: 服务端返回的平台 ID 列表。
+//	capabilities: 可选的平台采集能力映射。
+//
+// Returns:
+//
+//	未返回能力映射，或每个平台都有完整采集选项时为真。
+func validPlatformCapabilities(platforms []string, capabilities map[string]PlatformCapability) bool {
+	if capabilities == nil {
+		return true
+	}
+	if len(capabilities) != len(platforms) {
+		return false
+	}
+	for _, id := range platforms {
+		capability, ok := capabilities[id]
+		if !ok || !validPlatformCapability(capability) {
+			return false
+		}
+	}
+	return true
+}
+
+// validPlatformProfiles 检查可选平台画像映射是否与平台列表一致。
+//
+// Args:
+//
+//	platforms: 服务端返回的平台 ID 列表。
+//	profiles: 可选的平台画像映射。
+//
+// Returns:
+//
+//	未返回画像映射，或每个平台都有非空画像数据时为真。
+func validPlatformProfiles(platforms []string, profiles map[string]json.RawMessage) bool {
+	if profiles == nil {
+		return true
+	}
+	if len(profiles) != len(platforms) {
+		return false
+	}
+	for _, id := range platforms {
+		if len(profiles[id]) == 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // validPlatformCapability 检查平台规则是否包含可展示的名称和完整选项。
