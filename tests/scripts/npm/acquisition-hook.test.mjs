@@ -153,3 +153,85 @@ test('SessionStart and skill docs enforce kb-discovery-first and cloud HITL hand
   assert.match(acquisition, /waiting_external/);
   assert.match(acquisition, /threads resources/);
 });
+
+test('tasks get/watch PostToolUse provides fallback guidance for kb_selection, cloud CreateKB, and waiting_external', () => {
+  const kbSelectionSnapshot = {
+    thread_id: '00000000-0000-4000-8000-000000000111',
+    turn_id: '00000000-0000-4000-8000-000000000222',
+    status: 'waiting_user',
+    cloud_status: 'paused',
+    pending_action: {
+      action_id: 'act-select-1',
+      action_type: 'kb_selection',
+      resume_schema: { type: 'object', required: ['decision'] },
+      suggested: {
+        title: '选择知识库资料',
+        resource_refs: [{ kind: 'dataset', kb_id: 42, name: '水胶体敷料社媒评价', is_suggested: true }],
+      },
+    },
+  };
+  const createKBSnapshot = {
+    thread_id: '00000000-0000-4000-8000-000000000111',
+    turn_id: '00000000-0000-4000-8000-000000000222',
+    status: 'waiting_user',
+    cloud_status: 'paused',
+    pending_action: {
+      action_id: 'act-create-1',
+      action_type: 'tool_approval',
+      resume_schema: { type: 'object', required: ['decision'] },
+      suggested: {
+        kb_description: '调研水胶体敷料的真实用户评价与选购痛点',
+        content_scope: 'all',
+        collection_media: 'image_text',
+        collection_sort: 'hotest',
+        quotas: { xhs: 150 },
+        search_plan: [
+          { platform: 'xhs', keyword: '水胶体敷料', keyword_type: 'entity' },
+          { platform: 'xhs', keyword: '水胶体敷料 避雷', keyword_type: 'generated' },
+        ],
+        estimated_credits: 150,
+        balance: 500,
+        plan_token: 'secret-cloud-token',
+      },
+    },
+  };
+  const waitingExternalSnapshot = {
+    thread_id: '00000000-0000-4000-8000-000000000111',
+    turn_id: '00000000-0000-4000-8000-000000000222',
+    status: 'waiting_external',
+    cloud_status: 'waiting',
+  };
+
+  for (const command of ['ccneed tasks get --thread-id t --turn-id r', 'ccneed --no-update-check tasks watch --thread-id t --turn-id r --timeout 60s']) {
+    const selectionContext = handleHook('codex', { hook_event_name: 'PostToolUse', tool_input: { command }, tool_response: JSON.stringify(kbSelectionSnapshot) }).hookSpecificOutput.additionalContext;
+    assert.match(selectionContext, /kb_selection/);
+    assert.match(selectionContext, /tasks reply/);
+    assert.match(selectionContext, /不得替用户批准/);
+
+    const createContext = handleHook('codex', { hook_event_name: 'PostToolUse', tool_input: { command }, tool_response: JSON.stringify(createKBSnapshot) }).hookSpecificOutput.additionalContext;
+    assert.match(createContext, /小红书/);
+    assert.match(createContext, /水胶体敷料/);
+    assert.match(createContext, /水胶体敷料 避雷/);
+    assert.match(createContext, /tasks reply/);
+    assert.doesNotMatch(createContext, /secret-cloud-token/);
+
+    const externalContext = handleHook('codex', { hook_event_name: 'PostToolUse', tool_input: { command }, tool_response: JSON.stringify(waitingExternalSnapshot) }).hookSpecificOutput.additionalContext;
+    assert.match(externalContext, /自动绑定/);
+    assert.match(externalContext, /不要误判为失败或重开新回合/);
+  }
+
+  for (const response of [
+    JSON.stringify({ thread_id: 't', turn_id: 'r', status: 'running', cloud_status: 'running' }),
+    JSON.stringify({ thread_id: 't', turn_id: 'r', status: 'completed', cloud_status: 'completed', answer: 'done' }),
+    JSON.stringify({ thread_id: 't', turn_id: 'r', status: 'waiting_user', cloud_status: 'paused', pending_action: { action_id: 'a', action_type: 'ask_user', resume_schema: {} } }),
+  ]) {
+    assert.deepEqual(handleHook('codex', { hook_event_name: 'PostToolUse', tool_input: { command: 'ccneed tasks get --thread-id t --turn-id r' }, tool_response: response }), {});
+  }
+  assert.deepEqual(handleHook('codex', { hook_event_name: 'PostToolUse', tool_input: { command: 'ccneed tasks get --help' }, tool_response: JSON.stringify(kbSelectionSnapshot) }), {});
+
+  const directory = mkdtempSync(join(tmpdir(), 'ccneed-task-snapshot-'));
+  const snapshotPath = join(directory, 'task.json');
+  writeFileSync(snapshotPath, JSON.stringify(kbSelectionSnapshot));
+  const kimiResult = handleHook('kimi', { cwd: directory, hook_event_name: 'PostToolUse', tool_input: { command: 'ccneed tasks watch --thread-id t --turn-id r --output "' + snapshotPath.replaceAll('\\', '/') + '"' }, tool_output: '{"status":"waiting_user",' });
+  assert.match(kimiResult.hookSpecificOutput.additionalContext, /kb_selection/);
+});

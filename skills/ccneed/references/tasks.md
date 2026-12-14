@@ -82,7 +82,7 @@ ccneed tasks get --thread-id THREAD_UUID --turn-id TURN_UUID --after-seq 140
 例如 AskUser 返回 `reason: 用户想研究的“苹果”具体指哪一个？` 和 `suggested.options: [苹果公司, 水果苹果]` 时，先把这两个选项发给用户，结束当前回复并等待。用户说“苹果公司，我想研究 iPhone 18”后，若 `resume_schema` 要求 `reply` 字符串，就把这段完整原话放入 `{"reply":"苹果公司，我想研究 iPhone 18"}`；不要只取选项、替用户挑选，或把 HITL 回答另发成 `ccneed run`。
 
 当 `pending_action.action_type` 为 `kb_selection`（云端选择/绑定已有知识库与文件）时：
-- 读取 `pending_action.suggested` 中的候选列表与推荐项（`is_suggested`）；若 `resource_refs` 中仅含 ID/UUID 而不含名称，先调用只读 `ccneed kb list` 和 `ccneed files list` 对照补齐知识库名称、数据量与文件名后再展示给用户。
+- 直接读取 `pending_action.suggested.resource_refs` 中服务端返回的实时名称（`name` / `display_name`）、平台、已发布条数、可用状态与推荐标记（`is_suggested`）；仅当连接旧版服务端导致条目缺少名称时，才先调用只读 `ccneed kb list` 和 `ccneed files list` 补齐名称后再展示。
 - 清楚列出云端预勾选的推荐项及其他可用资料，同时说明用户既可确认或调整选择，也可拒绝已有资料以改由云端发起新建社媒采集。
 - 等待用户明确决定后，严格按当前 `resume_schema` 提交 `tasks reply`（例如批准并提交 `{"decision":"approved","modified_input":{"kb_ids":[...],"library_file_ids":[...]}}`，或拒绝时提交 `{"decision":"rejected"}`）；不得替用户批准。
 

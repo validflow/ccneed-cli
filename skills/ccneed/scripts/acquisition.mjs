@@ -93,6 +93,22 @@ function readObject(path) {
   return value;
 }
 
+/** commandStart 跳过根级全局选项，返回首个子命令位置。
+ * Args:
+ *   args: 已拆分的命令参数。
+ * Returns:
+ *   首个子命令参数索引。
+ */
+function commandStart(args) {
+  let index = 1;
+  while (index < args.length) {
+    if (args[index] === '--api-url') { index += 2; continue; }
+    if (/^--api-url=/.test(args[index]) || /^--(?:no-update-check|allow-insecure-http)(?:=(?:true|false))?$/.test(args[index])) { index++; continue; }
+    break;
+  }
+  return index;
+}
+
 /** isExportCommand 识别根级选项之后的知识库导出命令。
  * Args:
  *   args: 已拆分的命令参数。
@@ -100,27 +116,35 @@ function readObject(path) {
  *   是否为直接调用的知识库导出。
  */
 function isExportCommand(args) {
-  let index = 1;
-  while (index < args.length) {
-    if (args[index] === '--api-url') { index += 2; continue; }
-    if (/^--api-url=/.test(args[index]) || /^--(?:no-update-check|allow-insecure-http)(?:=(?:true|false))?$/.test(args[index])) { index++; continue; }
-    break;
-  }
+  const index = commandStart(args);
   return args[index] === 'kb' && args[index + 1] === 'export';
 }
 
-/** isPlanHelp 判断方案命令是否真正启用了帮助选项，而不是将其作为参数值。
+/** isTaskReadCommand 识别根级选项之后的云端回合查询或观察命令。
+ * Args:
+ *   args: 已拆分的命令参数。
+ * Returns:
+ *   是否为 tasks get 或 tasks watch。
+ */
+function isTaskReadCommand(args) {
+  const index = commandStart(args);
+  return args[index] === 'tasks' && (args[index + 1] === 'get' || args[index + 1] === 'watch');
+}
+
+/** isHelpEnabled 判断指定子命令参数中是否真正启用了帮助选项，不把参数值误判为 help。
  * Args:
  *   args: 已拆分的独立命令参数。
+ *   startIndex: 子命令之后的第一个选项索引。
+ *   valueFlags: 需要紧跟独立值的长参数名单。
  * Returns:
  *   帮助选项最终启用时返回 true。
  */
-function isPlanHelp(args) {
+function isHelpEnabled(args, startIndex, valueFlags) {
   let enabled = false;
-  for (let i = 3; i < args.length; i++) {
+  for (let i = startIndex; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--') break;
-    if (['--plan-file', '--output', '--api-url'].includes(arg)) { i++; continue; }
+    if (valueFlags.includes(arg)) { i++; continue; }
     if (arg === '--help' || arg === '-h') enabled = true;
     else if (/^(?:--help|-h)=/.test(arg)) {
       const value = arg.slice(arg.indexOf('=') + 1);
@@ -130,6 +154,16 @@ function isPlanHelp(args) {
     }
   }
   return enabled;
+}
+
+/** isPlanHelp 判断方案命令是否真正启用了帮助选项，而不是将其作为参数值。
+ * Args:
+ *   args: 已拆分的独立命令参数。
+ * Returns:
+ *   帮助选项最终启用时返回 true。
+ */
+function isPlanHelp(args) {
+  return isHelpEnabled(args, commandStart(args) + 2, ['--plan-file', '--output', '--api-url']);
 }
 
 /** parseCommand 在识别实际调用后接受可安全检查的独立命令。
@@ -186,7 +220,7 @@ function responseObject(response) {
   if (!response) return null;
   if (typeof response === 'object') {
     if (response.isError === true || (typeof response.exit_code === 'number' && response.exit_code !== 0) || (typeof response.exitCode === 'number' && response.exitCode !== 0)) return null;
-    if (response.platforms || response.pending_action || response.kb_id || ['ready', 'insufficient_credits', 'invalid_plan'].includes(response.status)) return response;
+    if (response.platforms || response.pending_action || response.kb_id || ['ready', 'insufficient_credits', 'invalid_plan', 'waiting_external'].includes(response.status)) return response;
     if (Array.isArray(response)) return responseObject(response.filter(item => item.type === 'text').map(item => item.text).join('\n'));
     if (response.stdout !== undefined) return responseObject(response.stdout);
     if (response.output !== undefined) return responseObject(response.output);
@@ -215,6 +249,40 @@ function exportContext(args, response) {
   const format = flagValue(args, '--format') || 'csv';
   if (!/^\d+$/.test(kbID) || Number(kbID) !== result.kb_id || format !== result.format) return {};
   return postContext('知识库数据已导出。若用户还要求开展新分析或生成新报告但尚未选择分析主体，在开始分析前询问：推荐 CCNeed 云端 Agent 分析，也可选择当前 Agent 本地分析或只要数据；等待用户选择后再执行。用户已经选择、明确只要数据或只要求已有报告时不重复询问，按其要求交付。不要根据导出结果自动启动云端任务。');
+}
+
+/** taskContext 在云端回合返回选库、采集确认或后台采集等待时提供轻量的保底提醒。
+ * Args:
+ *   host: 当前原生宿主。
+ *   input: 原始 hook 事件。
+ *   args: 已解析的独立命令参数。
+ *   response: 宿主提供的完整工具结果。
+ * Returns:
+ *   针对特定云端 HITL 或 waiting_external 的上下文指导；其他状态返回空对象。
+ */
+function taskContext(host, input, args, response) {
+  if (isHelpEnabled(args, commandStart(args) + 2, ['--thread-id', '--turn-id', '--output', '--timeout', '--limit', '--before-seq', '--after-seq', '--api-url'])) return {};
+  let result = responseObject(response);
+  if (host === 'kimi' && !result && flagValue(args, '--output')) {
+    try { result = planFile(host, input, args, '--output'); } catch { return {}; }
+  }
+  if (!result || typeof result !== 'object') return {};
+  if (result.status === 'waiting_external' && result.thread_id && result.turn_id) {
+    return postContext('云端正在等待外部任务（例如已确认的社媒数据采集与入库），完成后会自动绑定到当前会话并继续同一回合分析。请继续用 ccneed tasks watch / get 有界观察同一回合，不要误判为失败或重开新回合。');
+  }
+  if (result.status !== 'waiting_user' || !result.pending_action || typeof result.pending_action !== 'object') return {};
+  const action = result.pending_action;
+  if (action.action_type === 'kb_selection') {
+    return postContext('云端发回了已有资料选择确认（kb_selection）。请直接读取 pending_action.suggested.resource_refs 中的名称、平台、已发布条数与推荐标记（is_suggested）完整展示给用户；仅当条目缺少名称时，先用只读 ccneed kb list / files list 补齐名称再展示。同时说明用户既可确认或调整选择，也可拒绝已有资料以改由云端新建社媒采集；等待用户明确决定后，严格按 pending_action.resume_schema 使用 ccneed tasks reply 提交，不得替用户批准。');
+  }
+  const suggested = action.suggested;
+  const isCollectionApproval = action.action_type === 'tool_approval' && suggested && typeof suggested === 'object' && (Array.isArray(suggested.platforms) || (suggested.quotas && typeof suggested.quotas === 'object'));
+  if (!isCollectionApproval) return {};
+  try {
+    return postContext(renderPlan(suggested) + '\n\n用户确认后请按 pending_action.resume_schema 使用 ccneed tasks reply 提交；批准进入 waiting_external 后继续有界观察同一回合直至分析完成，不重开新回合。');
+  } catch {
+    return postContext('云端发回了采集确认（tool_approval），但方案摘要未能完整渲染。请完整读取 pending_action.suggested（Kimi 配合 --output 快照）向用户展示研究需求、平台、关键词、配额与预估积分，等待确认后按 pending_action.resume_schema 提交 ccneed tasks reply。');
+  }
 }
 
 /** planFile 以明确路径读取待执行方案；Codex 不接受不可靠的相对工作目录。
@@ -259,8 +327,12 @@ export function handleHook(host, input) {
   if (isExportCommand(args)) {
     try { return exportContext(args, input.tool_response ?? input.tool_output); } catch { return {}; }
   }
+  if (isTaskReadCommand(args)) {
+    try { return taskContext(host, input, args, input.tool_response ?? input.tool_output); } catch { return {}; }
+  }
   try {
-    if (!args || args[1] !== 'kb' || args[2] !== 'plan' || isPlanHelp(args)) return {};
+    const start = commandStart(args);
+    if (!args || args[start] !== 'kb' || args[start + 1] !== 'plan' || isPlanHelp(args)) return {};
     let response = responseObject(input.tool_response ?? input.tool_output);
     if (host === 'kimi' && !response && flagValue(args, '--output')) response = planFile(host, input, args, '--output');
     if (!response) return postContext('未收到完整采集校验结果，请向用户说明并重新准备方案；本次不能启动。');
