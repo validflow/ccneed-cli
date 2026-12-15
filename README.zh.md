@@ -3,7 +3,7 @@
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/wordmark-dark.png">
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/wordmark-light.png">
     <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-dark.gif">
-    <img src="assets/wordmark-light.gif" width="550" alt="CCNEED CLI">
+    <img src="assets/wordmark-light.gif" width="550" alt="CCNeed CLI">
   </picture></p>
   <p>让你的 Agent 获取社交数据，或交给云端 Agent 分析。</p>
   <p><a href="README.zh.md">中文</a> | <a href="README.md">English</a></p>

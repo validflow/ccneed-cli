@@ -66,7 +66,7 @@ for (const host of ['zcode', 'qoder']) {
     assert.equal(child.status, 0, child.stderr);
     const result = JSON.parse(child.stdout);
     assert.equal(result.hookSpecificOutput?.hookEventName, 'SessionStart');
-    assert.match(result.hookSpecificOutput.additionalContext, /实体词/);
+    assert.match(result.hookSpecificOutput.additionalContext, /关键词/);
     assert.match(result.hookSpecificOutput.additionalContext, /积分/);
     assert.equal(child.stderr, '');
   });

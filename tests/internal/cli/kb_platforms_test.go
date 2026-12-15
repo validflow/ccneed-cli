@@ -19,7 +19,7 @@ func TestKBPlatformsReadsCurrentServerListWithoutLocalPlatformEnum(t *testing.T)
 	var calls atomic.Int32
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/insightflow/available-platforms" || r.URL.RawQuery != "" {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/insightflow/available-platforms" || r.URL.RawQuery != "include_profiles=true" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL)
 		}
 		if r.Header.Get("Authorization") != "Bearer test-only-value" || r.ContentLength > 0 {
@@ -48,6 +48,19 @@ func TestKBPlatformsPreservesServerCollectionCapabilities(t *testing.T) {
 	}
 }
 
+func TestKBPlatformsPreservesServerPlatformProfiles(t *testing.T) {
+	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("include_profiles") != "true" {
+			t.Errorf("expected include_profiles=true, got %s", r.URL.RawQuery)
+		}
+		_, _ = fmt.Fprint(w, `{"platforms":["xhs","reddit"],"platform_profiles":{"xhs":{"id":"xhs","language":"zh","search_constraints":"2-8字"},"reddit":{"id":"reddit","language":"en","search_constraints":"2-4 English words"}}}`)
+	}, "kb", "platforms")
+	var result map[string]json.RawMessage
+	if code != 0 || json.Unmarshal([]byte(output), &result) != nil || len(result["platform_profiles"]) == 0 || !strings.Contains(string(result["platform_profiles"]), `"2-4 English words"`) {
+		t.Fatalf("exit=%d output=%s", code, output)
+	}
+}
+
 func TestKBPlatformsValidatesResponseAndKeepsAnExplicitEmptyList(t *testing.T) {
 	for _, scenario := range []struct {
 		name string
@@ -63,6 +76,7 @@ func TestKBPlatformsValidatesResponseAndKeepsAnExplicitEmptyList(t *testing.T) {
 		{"invalid id", `{"platforms":["../private-value"]}`, `"code":"invalid_response"`, 1},
 		{"missing platform capability", `{"platforms":["youtube"],"collection_capabilities":{"xhs":{"name":"小红书","allowed_media":["all"],"allowed_content_scopes":["all"],"allowed_sorts":["hotest"]}}}`, `"code":"invalid_response"`, 1},
 		{"empty media choices", `{"platforms":["youtube"],"collection_capabilities":{"youtube":{"name":"YouTube","allowed_media":[],"allowed_content_scopes":["all"],"allowed_sorts":["hotest"]}}}`, `"code":"invalid_response"`, 1},
+		{"missing platform profile", `{"platforms":["youtube"],"platform_profiles":{"xhs":{"id":"xhs"}}}`, `"code":"invalid_response"`, 1},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			code, output := runTaskCommand(t, func(w http.ResponseWriter, _ *http.Request) {
