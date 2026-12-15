@@ -105,12 +105,25 @@ func (c *Client) KnowledgeBaseStatistics(ctx context.Context, id int64) (Knowled
 	if err := c.api.DoJSON(ctx, http.MethodGet, path, nil, nil, &stats); err != nil {
 		return KnowledgeBaseStats{}, err
 	}
-	if stats.KBID != id || stats.AvailablePostCount < 0 || len(stats.TopTopics) > 8 {
+	if stats.KBID != id || stats.AvailablePostCount < 0 || stats.AvailableCommerceCount < 0 || stats.ProductCount < 0 || stats.ReviewCount < 0 || len(stats.TopTopics) > 8 || len(stats.TopCategories) > 10 || len(stats.TopAspects) > 10 {
 		return KnowledgeBaseStats{}, &api.Error{Code: "invalid_response"}
 	}
-	for _, group := range [][]KBDistribution{stats.Platforms, stats.Sentiments, stats.TopTopics} {
+	totalAvailable := stats.AvailablePostCount + stats.AvailableCommerceCount
+	for _, group := range [][]KBDistribution{stats.Platforms, stats.Sentiments} {
 		for _, bucket := range group {
-			if bucket.Label == "" || bucket.Count < 0 || bucket.Count > stats.AvailablePostCount {
+			if bucket.Label == "" || bucket.Count < 0 || bucket.Count > totalAvailable {
+				return KnowledgeBaseStats{}, &api.Error{Code: "invalid_response"}
+			}
+		}
+	}
+	for _, bucket := range stats.TopTopics {
+		if bucket.Label == "" || bucket.Count < 0 || bucket.Count > stats.AvailablePostCount {
+			return KnowledgeBaseStats{}, &api.Error{Code: "invalid_response"}
+		}
+	}
+	for _, group := range [][]KBDistribution{stats.TopCategories, stats.TopAspects, stats.Severities} {
+		for _, bucket := range group {
+			if bucket.Label == "" || bucket.Count < 0 || bucket.Count > stats.AvailableCommerceCount {
 				return KnowledgeBaseStats{}, &api.Error{Code: "invalid_response"}
 			}
 		}

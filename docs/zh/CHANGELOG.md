@@ -2,6 +2,12 @@
 
 [English](../en/CHANGELOG.md) · 中文
 
+## 0.1.24
+
+- 全面适配电商数据接入（CCN-1419）：`kb platforms` 支持 `domain: "commerce"` 电商平台能力矩阵（放宽社媒专属媒体/排序校验），避免电商平台放量时触发 `invalid_response`。
+- `kb stats` 支持展示双域统计（电商商品/评价数、类目、属性标签、严重度分布）；`kb export` 新增 `--dataset all|social|commerce` 参数并支持混采知识库 CSV `.zip`（含 `posts.csv` + `commerce.csv`）导出。
+- 升级采集确认 Hook 与 Skill 引导：完整支持 10 个电商平台名称、`commerce_settings`（商品+评价 5:5 / 仅商品 / 仅评价）与 Temu 静默降级提示，并明确向用户呈现社媒与电商选择。
+
 ## 0.1.23
 
 - 开展新调研前引导宿主先用 `ccneed kb list` 核对已有知识库：有匹配库直接复用，缺少相关社媒库时主动提醒用户是否爬取建库，避免跳过采集自问自答。

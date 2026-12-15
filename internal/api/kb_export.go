@@ -37,13 +37,42 @@ type KBExportMetadata struct {
 //
 //	身份、格式、响应头、网络或大小无效时失败。
 func (c *Client) CopyKBExport(ctx context.Context, kbID int64, format string, output io.Writer, limit int64) (KBExportMetadata, error) {
-	if kbID <= 0 || (format != "csv" && format != "json") || output == nil || limit <= 0 {
+	return c.CopyKBExportWithDataset(ctx, kbID, format, "all", output, limit)
+}
+
+// CopyKBExportWithDataset 流式读取指定数据域（all/social/commerce）的知识库导出数据。
+//
+// Args:
+//
+//	ctx: 本地下载上下文。
+//	kbID: 知识库正整数标识。
+//	format: csv 或 json。
+//	dataset: 导出数据域，支持 all、social、commerce。
+//	output: 调用方拥有的临时字节流。
+//	limit: 最大接受字节数；超限报错，不截断为成功文件。
+//
+// Returns:
+//
+//	已验证的导出元数据，或安全错误。
+//
+// Errors:
+//
+//	身份、格式、数据域、响应头、网络或大小无效时失败。
+func (c *Client) CopyKBExportWithDataset(ctx context.Context, kbID int64, format, dataset string, output io.Writer, limit int64) (KBExportMetadata, error) {
+	if dataset == "" {
+		dataset = "all"
+	}
+	if kbID <= 0 || (format != "csv" && format != "json") || (dataset != "all" && dataset != "social" && dataset != "commerce") || output == nil || limit <= 0 {
 		return KBExportMetadata{}, &Error{Code: "invalid_input"}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	endpoint := "/api/v1/usight-agent/kbs/" + strconv.FormatInt(kbID, 10) + "/export"
-	request, err := c.jsonRequest(ctx, http.MethodGet, endpoint, url.Values{"format": {format}}, nil)
+	query := url.Values{"format": {format}}
+	if dataset != "all" {
+		query.Set("dataset", dataset)
+	}
+	request, err := c.jsonRequest(ctx, http.MethodGet, endpoint, query, nil)
 	if err != nil {
 		return KBExportMetadata{}, err
 	}
@@ -113,8 +142,19 @@ func copyKBExportResponse(response *http.Response, kbID int64, format string, ou
 //	MIME、编码、文件名或时间与请求不一致时返回 invalid_response。
 func parseKBExportHeaders(headers http.Header, kbID int64, format string) (KBExportMetadata, error) {
 	mediaType, _, mediaErr := mime.ParseMediaType(headers.Get("Content-Type"))
-	expected := map[string]string{"csv": "text/csv", "json": "application/json"}[format]
-	if mediaErr != nil || mediaType != expected {
+	expectedExt := format
+	validMedia := false
+	if mediaErr == nil {
+		if format == "csv" && mediaType == "text/csv" {
+			validMedia = true
+		} else if format == "csv" && mediaType == "application/zip" {
+			validMedia = true
+			expectedExt = "zip"
+		} else if format == "json" && mediaType == "application/json" {
+			validMedia = true
+		}
+	}
+	if !validMedia {
 		return KBExportMetadata{}, &Error{Code: "invalid_response"}
 	}
 	disposition, parameters, err := mime.ParseMediaType(headers.Get("Content-Disposition"))
@@ -127,7 +167,7 @@ func parseKBExportHeaders(headers http.Header, kbID int64, format string) (KBExp
 	}
 	exportedAt := headers.Get("X-CCNeed-Exported-At")
 	at, err := time.Parse(time.RFC3339, exportedAt)
-	if err != nil || !validKBExportFilename(parameters["filename"], kbID, format, at) {
+	if err != nil || !validKBExportFilename(parameters["filename"], kbID, expectedExt, at) {
 		return KBExportMetadata{}, &Error{Code: "invalid_response"}
 	}
 	return KBExportMetadata{Filename: parameters["filename"], KBName: name, ExportedAt: exportedAt}, nil

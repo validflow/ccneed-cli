@@ -28,13 +28,19 @@ type KBDistribution struct {
 	Count int64  `json:"count"`
 }
 
-// KnowledgeBaseStats 是当前账号的已发布 KB 概览，不提供帖子明细。
+// KnowledgeBaseStats 是当前账号的已发布 KB 概览（社媒 + 电商），不提供原始明细。
 type KnowledgeBaseStats struct {
-	KBID               int64            `json:"kb_id"`
-	AvailablePostCount int64            `json:"available_post_count"`
-	Platforms          []KBDistribution `json:"platforms"`
-	Sentiments         []KBDistribution `json:"sentiments"`
-	TopTopics          []KBDistribution `json:"top_topics"`
+	KBID                   int64            `json:"kb_id"`
+	AvailablePostCount     int64            `json:"available_post_count"`
+	AvailableCommerceCount int64            `json:"available_commerce_count,omitempty"`
+	ProductCount           int64            `json:"product_count,omitempty"`
+	ReviewCount            int64            `json:"review_count,omitempty"`
+	Platforms              []KBDistribution `json:"platforms"`
+	Sentiments             []KBDistribution `json:"sentiments"`
+	TopTopics              []KBDistribution `json:"top_topics"`
+	TopCategories          []KBDistribution `json:"top_categories,omitempty"`
+	TopAspects             []KBDistribution `json:"top_aspects,omitempty"`
+	Severities             []KBDistribution `json:"severities,omitempty"`
 }
 
 // UserFile 表示独立上传后可用于绑定的文件，不含存储 object key。

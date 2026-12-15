@@ -2,6 +2,12 @@
 
 English · [中文](../zh/CHANGELOG.md)
 
+## 0.1.24
+
+- Add end-to-end e-commerce support (CCN-1419): accept `domain: "commerce"` capabilities in `kb platforms` without requiring social-only media/sort arrays.
+- Extend `kb stats` with dual-domain e-commerce aggregates (products, reviews, categories, aspects, severities), add `--dataset all|social|commerce` to `kb export`, and support mixed social + commerce `.zip` (`posts.csv` + `commerce.csv`) CSV exports.
+- Update acquisition confirmation hooks and Skill guidance with all 10 e-commerce platform names, `commerce_settings` (5:5 all / product / review), Temu silent-degradation notices, and explicit social/commerce selection prompts.
+
 ## 0.1.23
 
 - Guide hosts to check existing knowledge bases (`ccneed kb list`) before starting new research, reuse matching knowledge bases directly, and ask whether to collect social-media data when none match instead of skipping collection.

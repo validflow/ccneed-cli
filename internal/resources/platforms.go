@@ -23,6 +23,7 @@ type PlatformListing struct {
 // PlatformCapability 包含服务端公布的平台采集选项。
 type PlatformCapability struct {
 	Name                 string   `json:"name"`
+	Domain               string   `json:"domain,omitempty"`
 	AllowedMedia         []string `json:"allowed_media"`
 	AllowedContentScopes []string `json:"allowed_content_scopes"`
 	AllowedSorts         []string `json:"allowed_sorts"`
@@ -126,7 +127,7 @@ func validPlatformProfiles(platforms []string, profiles map[string]json.RawMessa
 	return true
 }
 
-// validPlatformCapability 检查平台规则是否包含可展示的名称和完整选项。
+// validPlatformCapability 检查平台规则是否包含可展示的名称和必需选项。
 //
 // Args:
 //
@@ -134,7 +135,13 @@ func validPlatformProfiles(platforms []string, profiles map[string]json.RawMessa
 //
 // Returns:
 //
-//	名称和三组选项均非空时为真。
+//	电商平台名称和采集范围非空，或社媒平台名称和三组选项均非空时为真。
 func validPlatformCapability(capability PlatformCapability) bool {
-	return capability.Name != "" && len(capability.AllowedMedia) > 0 && len(capability.AllowedContentScopes) > 0 && len(capability.AllowedSorts) > 0
+	if capability.Name == "" || len(capability.AllowedContentScopes) == 0 {
+		return false
+	}
+	if capability.Domain == "commerce" {
+		return true
+	}
+	return len(capability.AllowedMedia) > 0 && len(capability.AllowedSorts) > 0
 }

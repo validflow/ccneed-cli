@@ -12,7 +12,7 @@ ccneed kb stats --kb-id 7
 
 `list/get` 显示归属当前用户的采集状态、已发布数据和可选择性。绑定前检查 `can_select`；不可选时说明 `disabled_reason` 或采集状态，不自行猜测可用。
 
-`stats` 只返回已发布、可分析内容的总数、平台与情绪分布、最多八个主话题，以及同环境的 `web_url`。它不返回帖子正文、单条来源或批量数据。用于选库和判断覆盖范围；用户选择 CCNeed 云端分析时，用 `ccneed run ... --kb-id 7` 提交研究，选择本地分析则导出数据供当前 Agent 分析。需要在网页浏览具体内容时，把 `web_url` 交给用户，不通过其他网页接口绕过 CLI 的聚合边界。采集中的数据尚未发布时，统计可能暂时为零，不把零解释为采集失败。
+`stats` 只返回已发布、可分析内容的双域聚合统计：社媒帖子总数（`available_post_count`）、电商记录总数（`available_commerce_count` / `product_count` / `review_count`）、平台与情绪分布、社媒高频话题（`top_topics`）、电商类目/属性标签/严重度分布（`top_categories` / `top_aspects` / `severities`），以及同环境的 `web_url`。它不返回帖子或商品评价正文明细。用于选库和判断覆盖范围；用户选择 CCNeed 云端分析时，用 `ccneed run ... --kb-id 7` 提交研究，选择本地分析则导出数据供当前 Agent 分析。需要在网页浏览具体内容时，把 `web_url` 交给用户，不通过其他网页接口绕过 CLI 的聚合边界。采集中的数据尚未发布时，统计可能暂时为零，不把零解释为采集失败。
 
 新建知识库或补采集数据时，按[采集方案与确认](acquisition.md)准备方案，用户确认后执行 `kb start`。
 
@@ -20,10 +20,11 @@ ccneed kb stats --kb-id 7
 
 ```bash
 ccneed kb export --kb-id 7 --format csv
+ccneed kb export --kb-id 7 --format csv --dataset commerce
 ccneed kb export --kb-id 7 --format json --output ./brand-feedback.json
 ```
 
-两种格式来自同一份知识库数据，不自动采集、补充作者信息或启动报告任务。未指定路径时使用 `ccneed-kb-{KB_ID}-{安全知识库名}-{UTC时间戳}.{csv|json}`，例如 `ccneed-kb-7-某品牌用户反馈-20261106T073025Z.csv`。保留返回的 KB ID、名称、格式、导出时间与本地路径，以免混淆多个知识库。目标存在会报错，不覆盖旧数据；自行指定路径也必须不存在。
+两种格式来自同一份知识库数据，不自动采集、补充作者信息或启动报告任务。支持可选 `--dataset all|social|commerce`（默认 `all`）：纯社媒库或纯电商库导出单个 `.csv` / `.json`；**同时包含社媒与电商数据的混采库**在 `--format csv --dataset all` 下会导出包含 `posts.csv` 与 `commerce.csv` 的 `.zip` 压缩包，在 `--format json` 下导出包含 `posts` 与 `commerce_records` 的双域 JSON 对象。未指定路径时使用服务端安全文件名（如 `ccneed-kb-7-某品牌用户反馈-20261106T073025Z.csv` 或 `.zip`）。保留返回的 KB ID、名称、格式、导出时间与本地路径，以免混淆多个知识库。目标存在会报错，不覆盖旧数据；自行指定路径也必须不存在。
 
 导出后即使宿主没有注入 Hook 提醒，也应结合对话检查用户是否还要求开展新分析或生成新报告且尚未选择方式；需要选择时先询问，不从导出行为推断用户同意本地或云端分析。已有导出可继续交付，选择云端时直接使用同一 KB ID，不必重新上传导出文件。
 

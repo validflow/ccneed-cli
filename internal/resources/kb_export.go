@@ -46,6 +46,22 @@ func ValidateKBExport(kbID int64, format, output string) error {
 	return nil
 }
 
+// ValidateKBExportDataset 检查可选的知识库导出数据域参数。
+//
+// Args:
+//
+//	dataset: 数据域取值（空、all、social 或 commerce）。
+//
+// Returns:
+//
+//	参数合法返回 nil，否则返回安全错误。
+func ValidateKBExportDataset(dataset string) error {
+	if dataset == "" || dataset == "all" || dataset == "social" || dataset == "commerce" {
+		return nil
+	}
+	return &api.Error{Code: "invalid_input"}
+}
+
 // ExportKnowledgeBase 导出已有知识库数据，成功后以不可覆盖的路径发布完整文件。
 //
 // Args:
@@ -63,7 +79,31 @@ func ValidateKBExport(kbID int64, format, output string) error {
 //
 //	网络、响应或落盘失败时清理临时文件，不覆盖已有文件。
 func (c *Client) ExportKnowledgeBase(ctx context.Context, kbID int64, format, output string) (KBExportResult, error) {
+	return c.ExportKnowledgeBaseWithDataset(ctx, kbID, format, "all", output)
+}
+
+// ExportKnowledgeBaseWithDataset 按指定数据域（all/social/commerce）导出已有知识库数据。
+//
+// Args:
+//
+//	ctx: 本地下载上下文。
+//	kbID: 用户拥有的知识库数字标识。
+//	format: csv 或 json。
+//	dataset: 数据域（all、social 或 commerce）。
+//	output: 可选本地目标；省略时采用服务器文件名。
+//
+// Returns:
+//
+//	KB 身份、时间、格式和保存路径，或错误。
+//
+// Errors:
+//
+//	参数、网络、响应或落盘失败时清理临时文件，不覆盖已有文件。
+func (c *Client) ExportKnowledgeBaseWithDataset(ctx context.Context, kbID int64, format, dataset, output string) (KBExportResult, error) {
 	if err := ValidateKBExport(kbID, format, output); err != nil {
+		return KBExportResult{}, err
+	}
+	if err := ValidateKBExportDataset(dataset); err != nil {
 		return KBExportResult{}, err
 	}
 	directory := "."
@@ -75,7 +115,7 @@ func (c *Client) ExportKnowledgeBase(ctx context.Context, kbID int64, format, ou
 		return KBExportResult{}, &api.Error{Code: "output_write"}
 	}
 	defer func() { _ = temporary.Close(); _ = os.Remove(temporary.Name()) }()
-	metadata, err := c.api.CopyKBExport(ctx, kbID, format, temporary, maxKBExportBytes)
+	metadata, err := c.api.CopyKBExportWithDataset(ctx, kbID, format, dataset, temporary, maxKBExportBytes)
 	if err != nil {
 		return KBExportResult{}, err
 	}
