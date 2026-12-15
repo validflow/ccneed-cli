@@ -55,6 +55,10 @@ func ValidateKBExport(kbID int64, format, output string) error {
 // Returns:
 //
 //	参数合法返回 nil，否则返回安全错误。
+//
+// Errors:
+//
+//	不支持的数据域取值返回 invalid_input。
 func ValidateKBExportDataset(dataset string) error {
 	if dataset == "" || dataset == "all" || dataset == "social" || dataset == "commerce" {
 		return nil

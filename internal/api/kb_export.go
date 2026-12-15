@@ -40,6 +40,29 @@ func (c *Client) CopyKBExport(ctx context.Context, kbID int64, format string, ou
 	return c.CopyKBExportWithDataset(ctx, kbID, format, "all", output, limit)
 }
 
+// validKBExportArgs 校验知识库导出的基础请求参数与写入目标。
+//
+// Args:
+//
+//	kbID: 知识库正整数标识。
+//	format: csv 或 json。
+//	dataset: 导出数据域（all、social 或 commerce）。
+//	output: 调用方临时写入流。
+//	limit: 最大接受字节数。
+//
+// Returns:
+//
+//	所有参数合法时为真。
+func validKBExportArgs(kbID int64, format, dataset string, output io.Writer, limit int64) bool {
+	if kbID <= 0 || output == nil || limit <= 0 {
+		return false
+	}
+	if format != "csv" && format != "json" {
+		return false
+	}
+	return dataset == "all" || dataset == "social" || dataset == "commerce"
+}
+
 // CopyKBExportWithDataset 流式读取指定数据域（all/social/commerce）的知识库导出数据。
 //
 // Args:
@@ -62,7 +85,7 @@ func (c *Client) CopyKBExportWithDataset(ctx context.Context, kbID int64, format
 	if dataset == "" {
 		dataset = "all"
 	}
-	if kbID <= 0 || (format != "csv" && format != "json") || (dataset != "all" && dataset != "social" && dataset != "commerce") || output == nil || limit <= 0 {
+	if !validKBExportArgs(kbID, format, dataset, output, limit) {
 		return KBExportMetadata{}, &Error{Code: "invalid_input"}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
@@ -125,6 +148,33 @@ func copyKBExportResponse(response *http.Response, kbID int64, format string, ou
 	return metadata, nil
 }
 
+// resolveKBExportExtension 校验响应 Content-Type 并返回期望的文件扩展名。
+//
+// Args:
+//
+//	contentType: HTTP Content-Type 响应头。
+//	format: 请求的导出格式（csv 或 json）。
+//
+// Returns:
+//
+//	匹配的文件扩展名及是否合法。
+func resolveKBExportExtension(contentType, format string) (string, bool) {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		return "", false
+	}
+	if format == "csv" && mediaType == "text/csv" {
+		return "csv", true
+	}
+	if format == "csv" && mediaType == "application/zip" {
+		return "zip", true
+	}
+	if format == "json" && mediaType == "application/json" {
+		return "json", true
+	}
+	return "", false
+}
+
 // parseKBExportHeaders 验证知识库、文件类型和 UTC 时间，不信任服务端路径。
 //
 // Args:
@@ -141,20 +191,8 @@ func copyKBExportResponse(response *http.Response, kbID int64, format string, ou
 //
 //	MIME、编码、文件名或时间与请求不一致时返回 invalid_response。
 func parseKBExportHeaders(headers http.Header, kbID int64, format string) (KBExportMetadata, error) {
-	mediaType, _, mediaErr := mime.ParseMediaType(headers.Get("Content-Type"))
-	expectedExt := format
-	validMedia := false
-	if mediaErr == nil {
-		if format == "csv" && mediaType == "text/csv" {
-			validMedia = true
-		} else if format == "csv" && mediaType == "application/zip" {
-			validMedia = true
-			expectedExt = "zip"
-		} else if format == "json" && mediaType == "application/json" {
-			validMedia = true
-		}
-	}
-	if !validMedia {
+	expectedExt, ok := resolveKBExportExtension(headers.Get("Content-Type"), format)
+	if !ok {
 		return KBExportMetadata{}, &Error{Code: "invalid_response"}
 	}
 	disposition, parameters, err := mime.ParseMediaType(headers.Get("Content-Disposition"))
