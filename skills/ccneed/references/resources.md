@@ -8,6 +8,7 @@
 ccneed kb list
 ccneed kb get --kb-id 7
 ccneed kb stats --kb-id 7
+ccneed kb watch --kb-id 7 --timeout 10m
 ```
 
 `list/get` 显示归属当前用户的采集状态、已发布数据和可选择性。绑定前检查 `can_select`；不可选时说明 `disabled_reason` 或采集状态，不自行猜测可用。
