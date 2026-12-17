@@ -104,6 +104,22 @@ func (c *Client) observeKB(ctx, observation context.Context, id int64) (KBWatchR
 	}
 }
 
+var kbActiveRunReasons = map[string]string{
+	"queued":     "running",
+	"collecting": "running",
+	"cleaning":   "running",
+	"analyzing":  "running",
+	"running":    "running",
+	"pending":    "running",
+	"failed":     "failed",
+	"error":      "failed",
+	"canceled":   "canceled",
+	"cancelled":  "canceled",
+	"completed":  "ready",
+	"succeeded":  "ready",
+	"success":    "ready",
+}
+
 // kbStopReason 判断知识库是否到达可停止本地观察的终态或就绪态。
 //
 // Args:
@@ -114,26 +130,34 @@ func (c *Client) observeKB(ctx, observation context.Context, id int64) (KBWatchR
 //
 //	停止原因（ready/failed/canceled/deleted），仍在采集中则返回空字符串。
 func kbStopReason(kb KnowledgeBase) string {
-	if kb.DeletedAt != nil && strings.TrimSpace(*kb.DeletedAt) != "" {
+	if nonEmptyPtr(kb.DeletedAt) {
 		return "deleted"
 	}
-	active := ""
 	if kb.ActiveRunStatus != nil {
-		active = strings.ToLower(strings.TrimSpace(*kb.ActiveRunStatus))
+		if state := kbActiveRunReasons[strings.ToLower(strings.TrimSpace(*kb.ActiveRunStatus))]; state == "running" {
+			return ""
+		} else if state != "" {
+			return state
+		}
 	}
-	switch active {
-	case "queued", "collecting", "cleaning", "analyzing", "running", "pending":
-		return ""
-	case "failed", "error":
-		return "failed"
-	case "canceled", "cancelled":
-		return "canceled"
-	}
-	if kb.FailureReason != nil && strings.TrimSpace(*kb.FailureReason) != "" && !kb.CanSelect {
+	if nonEmptyPtr(kb.FailureReason) && !kb.CanSelect {
 		return "failed"
 	}
-	if kb.CanSelect || active == "completed" || active == "succeeded" || active == "success" {
+	if kb.CanSelect {
 		return "ready"
 	}
 	return ""
+}
+
+// nonEmptyPtr 判断可选字符串指针是否包含非空文本。
+//
+// Args:
+//
+//	value: 可选字符串指针。
+//
+// Returns:
+//
+//	非空且去空白后有内容时为真。
+func nonEmptyPtr(value *string) bool {
+	return value != nil && strings.TrimSpace(*value) != ""
 }

@@ -154,42 +154,14 @@ func readKBPlanFile(filename string) (map[string]json.RawMessage, error) {
 //
 //	plan: 待提交到服务端准备接口的原始方案 JSON 映射。
 func normalizeKBPlanInput(plan map[string]json.RawMessage) {
-	rawPlatforms, ok := plan["platforms"]
-	if !ok || len(rawPlatforms) == 0 {
-		return
-	}
 	var platforms []map[string]json.RawMessage
-	if json.Unmarshal(rawPlatforms, &platforms) != nil || len(platforms) == 0 {
+	if json.Unmarshal(plan["platforms"], &platforms) != nil || len(platforms) == 0 {
 		return
 	}
 	changed := false
 	for i := range platforms {
-		rawKeywords, hasKW := platforms[i]["keywords"]
-		if !hasKW || len(rawKeywords) == 0 {
-			continue
-		}
-		var items []json.RawMessage
-		if json.Unmarshal(rawKeywords, &items) != nil || len(items) == 0 {
-			continue
-		}
-		itemChanged := false
-		for j, item := range items {
-			var str string
-			if json.Unmarshal(item, &str) == nil {
-				encoded, err := json.Marshal(struct {
-					Keyword string `json:"keyword"`
-				}{Keyword: str})
-				if err == nil {
-					items[j] = encoded
-					itemChanged = true
-				}
-			}
-		}
-		if itemChanged {
-			if encoded, err := json.Marshal(items); err == nil {
-				platforms[i]["keywords"] = encoded
-				changed = true
-			}
+		if normalizePlatformKeywords(platforms[i]) {
+			changed = true
 		}
 	}
 	if changed {
@@ -197,4 +169,59 @@ func normalizeKBPlanInput(plan map[string]json.RawMessage) {
 			plan["platforms"] = encoded
 		}
 	}
+}
+
+// normalizePlatformKeywords 归一化单个平台条目中的 keywords 数组，支持字符串和对象混写。
+//
+// Args:
+//
+//	entry: 单个平台的原始 JSON 映射。
+//
+// Returns:
+//
+//	是否有字符串元素被转换。
+func normalizePlatformKeywords(entry map[string]json.RawMessage) bool {
+	var items []json.RawMessage
+	if json.Unmarshal(entry["keywords"], &items) != nil || len(items) == 0 {
+		return false
+	}
+	changed := false
+	for i, item := range items {
+		if normalized, ok := normalizeKeywordItem(item); ok {
+			items[i] = normalized
+			changed = true
+		}
+	}
+	if !changed {
+		return false
+	}
+	encoded, err := json.Marshal(items)
+	if err != nil {
+		return false
+	}
+	entry["keywords"] = encoded
+	return true
+}
+
+// normalizeKeywordItem 将纯字符串关键词包装成 {"keyword": "..."} 对象。
+//
+// Args:
+//
+//	item: keywords 数组中的单个 JSON 元素。
+//
+// Returns:
+//
+//	转换后的 JSON 字节与是否发生转换。
+func normalizeKeywordItem(item json.RawMessage) (json.RawMessage, bool) {
+	var str string
+	if json.Unmarshal(item, &str) != nil {
+		return nil, false
+	}
+	encoded, err := json.Marshal(struct {
+		Keyword string `json:"keyword"`
+	}{Keyword: str})
+	if err != nil {
+		return nil, false
+	}
+	return encoded, true
 }
