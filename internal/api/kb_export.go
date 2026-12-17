@@ -14,9 +14,11 @@ import (
 
 // KBExportMetadata 是同源导出响应提供的知识库身份、UTC 时间及安全文件名。
 type KBExportMetadata struct {
-	Filename   string
-	KBName     string
-	ExportedAt string
+	Filename    string
+	KBName      string
+	ExportedAt  string
+	ContentType string
+	SizeBytes   int64
 }
 
 // CopyKBExport 流式读取用户拥有的知识库数据，不跟随重定向或触发其他采集。
@@ -145,6 +147,7 @@ func copyKBExportResponse(response *http.Response, kbID int64, format string, ou
 	if count > limit {
 		return KBExportMetadata{}, &Error{Code: "response_too_large"}
 	}
+	metadata.SizeBytes = count
 	return metadata, nil
 }
 
@@ -208,7 +211,13 @@ func parseKBExportHeaders(headers http.Header, kbID int64, format string) (KBExp
 	if err != nil || !validKBExportFilename(parameters["filename"], kbID, expectedExt, at) {
 		return KBExportMetadata{}, &Error{Code: "invalid_response"}
 	}
-	return KBExportMetadata{Filename: parameters["filename"], KBName: name, ExportedAt: exportedAt}, nil
+	mediaType, _, _ := mime.ParseMediaType(headers.Get("Content-Type"))
+	return KBExportMetadata{
+		Filename:    parameters["filename"],
+		KBName:      name,
+		ExportedAt:  exportedAt,
+		ContentType: mediaType,
+	}, nil
 }
 
 // validKBExportFilename 限定文件名为所请求 KB 的普通文件，禁止路径与 Windows 特殊字符。

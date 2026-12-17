@@ -6,6 +6,7 @@
 
 - 全面适配电商数据接入（CCN-1419）：`kb platforms` 支持 `domain: "commerce"` 电商平台能力矩阵（放宽社媒专属媒体/排序校验），避免电商平台放量时触发 `invalid_response`。
 - `kb stats` 支持展示双域统计（电商商品/评价数、类目、属性标签、严重度分布）；`kb export` 新增 `--dataset all|social|commerce` 参数并支持混采知识库 CSV `.zip`（含 `posts.csv` + `commerce.csv`）导出。
+- 新增 `ccneed kb watch --kb-id <id> [--timeout 5m]` 有界观察知识库采集就绪/失败状态（对齐 `tasks watch`）；`kb start` 改为自动生成 `--request-id`（对齐 `ccneed run`）；`kb plan` 支持 `platforms[].keywords` 直接传入字符串数组；`kb export` 输出补齐 `content_type` 与 `size_bytes`。
 - 升级采集确认 Hook 与 Skill 引导：完整支持 10 个电商平台名称、`commerce_settings`（商品+评价 10:90 / 仅商品 / 仅评价）、社媒 10:90 混采提示与 Temu 静默降级提示，并明确向用户呈现社媒与电商选择。
 - 关键词方案改为平级展示与配额均分，并通过 `kb platforms` 按需请求服务端 `platform_profiles` 平台画像（CCN-1403）；同步新版圆角品牌图标与中英文 wordmark 资产（CCN-1399）。
 

@@ -13,11 +13,13 @@ const maxKBExportBytes = 1024 * 1024 * 1024
 
 // KBExportResult 标识本地保存的数据集，不将导出描述为新的采集任务。
 type KBExportResult struct {
-	KBID       int64  `json:"kb_id"`
-	KBName     string `json:"kb_name"`
-	ExportedAt string `json:"exported_at"`
-	Format     string `json:"format"`
-	Path       string `json:"path"`
+	KBID        int64  `json:"kb_id"`
+	KBName      string `json:"kb_name"`
+	ExportedAt  string `json:"exported_at"`
+	Format      string `json:"format"`
+	ContentType string `json:"content_type,omitempty"`
+	SizeBytes   int64  `json:"size_bytes,omitempty"`
+	Path        string `json:"path"`
 }
 
 // ValidateKBExport 在连接服务器前检查 KB 标识、格式和显式输出路径。
@@ -133,5 +135,13 @@ func (c *Client) ExportKnowledgeBaseWithDataset(ctx context.Context, kbID int64,
 	if err := localfile.Publish(temporary, target); err != nil {
 		return KBExportResult{}, err
 	}
-	return KBExportResult{KBID: kbID, KBName: metadata.KBName, ExportedAt: metadata.ExportedAt, Format: format, Path: target}, nil
+	return KBExportResult{
+		KBID:        kbID,
+		KBName:      metadata.KBName,
+		ExportedAt:  metadata.ExportedAt,
+		Format:      format,
+		ContentType: metadata.ContentType,
+		SizeBytes:   metadata.SizeBytes,
+		Path:        target,
+	}, nil
 }

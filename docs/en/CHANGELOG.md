@@ -6,6 +6,7 @@ English · [中文](../zh/CHANGELOG.md)
 
 - Add end-to-end e-commerce support (CCN-1419): accept `domain: "commerce"` capabilities in `kb platforms` without requiring social-only media/sort arrays.
 - Extend `kb stats` with dual-domain e-commerce aggregates (products, reviews, categories, aspects, severities), add `--dataset all|social|commerce` to `kb export`, and support mixed social + commerce `.zip` (`posts.csv` + `commerce.csv`) CSV exports.
+- Add `ccneed kb watch --kb-id <id> [--timeout 5m]` for bounded crawl observation (matching `tasks watch`), auto-generate `--request-id` in `kb start` (matching `ccneed run`), accept plain string arrays in `kb plan` `platforms[].keywords`, and include `content_type` + `size_bytes` in `kb export` output.
 - Update acquisition confirmation hooks and Skill guidance with all 10 e-commerce platform names, unified 10:90 mixed crawl ratio for both social and commerce (`commerce_settings`: 10:90 all / product / review), Temu silent-degradation notices, and explicit social/commerce selection prompts.
 - Flatten keyword plans with even quota allocation and request on-demand server `platform_profiles` in `kb platforms` (CCN-1403); sync the updated rounded brand icon and light/dark wordmark assets (CCN-1399).
 

@@ -44,7 +44,7 @@
 }
 ```
 
-> 混采比例说明：社媒 `content_scope="all"`（帖子 + 评论）与电商 `commerce_settings.content_scope="all"`（商品 + 评价）统一采用 `10:90`（1:9）混采；电商同时支持 `product`（仅商品）、`review`（仅评价）。电商关键词优先使用简短商品搜索词（`核心品类词` / `品牌+品类` / `卖点+品类`），不要使用社媒问句。
+> 混采比例说明：社媒 `content_scope="all"`（帖子 + 评论）与电商 `commerce_settings.content_scope="all"`（商品 + 评价）统一采用 `10:90`（1:9）混采；电商同时支持 `product`（仅商品）、`review`（仅评价）。`kb plan` 的 `platforms[].keywords` 支持直接写字符串数组（如 `["Oura Ring", "RingConn"]`）；电商关键词优先使用简短商品搜索词（`核心品类词` / `品牌+品类` / `卖点+品类`），不要使用社媒问句。启动采集后可使用 `ccneed kb watch --kb-id <id> --timeout 10m` 等待就绪。
 
 补采集使用真实 `kb_id`，保留完整研究需求。平台负责验证所有权；不能因同名知识库猜 ID。
 
