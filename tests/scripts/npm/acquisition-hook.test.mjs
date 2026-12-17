@@ -280,7 +280,7 @@ test('renderPlan renders mixed social + commerce plans, commerce_settings and Te
     ],
   });
   assert.match(rendered, /社媒采集设置/);
-  assert.match(rendered, /电商采集设置.*商品和评价（5:5）/);
+  assert.match(rendered, /电商采集设置.*商品和评价（10:90）/);
   assert.match(rendered, /Reddit（社媒）/);
   assert.match(rendered, /Amazon（电商）/);
   assert.match(rendered, /Temu（电商）/);

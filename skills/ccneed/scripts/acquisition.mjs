@@ -85,8 +85,8 @@ export function renderPlan(plan) {
   const requirement = plan.research_requirement ?? plan.kb_description;
   if (typeof requirement !== 'string' || !requirement.trim()) throw new Error('Research requirement is missing');
   const platforms = displayedPlatforms(plan);
-  const scopes = { all: '帖子和评论', both: '帖子和评论', post: '仅帖子', posts: '仅帖子', comment: '仅评论', comments: '仅评论' };
-  const commerceScopes = { all: '商品和评价（5:5）', product: '仅商品', review: '仅评价' };
+  const scopes = { all: '帖子和评论（10:90）', both: '帖子和评论（10:90）', post: '仅帖子', posts: '仅帖子', comment: '仅评论', comments: '仅评论' };
+  const commerceScopes = { all: '商品和评价（10:90）', product: '仅商品', review: '仅评价' };
   const media = { all: '图文和视频', image_text: '图文', video: '视频' };
   const sorts = { newest: '最新', hotest: '最热', most_interactions: '互动最多' };
   const hasSocial = platforms.some(row => !commercePlatforms.has(String(row.platform).toLowerCase()));
