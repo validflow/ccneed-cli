@@ -2,15 +2,23 @@
 
 English · [中文](../zh/CHANGELOG.md)
 
-## 0.1.24
+## 0.1.25
 
 - Add end-to-end e-commerce support (CCN-1419): accept `domain: "commerce"` capabilities in `kb platforms` without requiring social-only media/sort arrays.
 - Extend `kb stats` with dual-domain e-commerce aggregates (products, reviews, categories, aspects, severities); add `--dataset all|social|commerce` to `kb export`, support mixed social + commerce `.zip` (`posts.csv` + `commerce.csv`) and dual-domain JSON exports, and include `content_type` + `size_bytes` in `kb export` output.
 - Add `ccneed kb watch --kb-id <id> [--timeout 5m] [--output <path>]` for bounded crawl observation (matching `tasks watch`), auto-generate `--request-id` when omitted in `kb start` (matching `ccneed run`), and normalize plain string arrays in `kb plan` `platforms[].keywords`.
-- Update acquisition confirmation hooks and Skill guidance with all 10 e-commerce platform names, unified 10:90 mixed crawl ratio for both social and commerce (`commerce_settings`: 10:90 all / product / review), Temu silent-degradation notices, and explicit social/commerce selection prompts.
-- Flatten keyword plans with even quota allocation and request on-demand server `platform_profiles` in `kb platforms` (CCN-1403); sync the updated rounded brand icon and light/dark wordmark assets (CCN-1399).
+- Update acquisition confirmation hooks, Skill guidance, and EN/ZH READMEs with all 10 e-commerce platform names, unified 10:90 mixed crawl ratio for both social and commerce (`commerce_settings`: 10:90 all / product / review), Temu silent-degradation notices, and explicit social/commerce selection prompts.
 
 E-commerce platform capabilities, unified 10:90 social/commerce mixed crawling, dual-domain `kb stats`, and mixed `.zip` exports require the matching Club deployment.
+
+## 0.1.24
+
+- Use `ccneed kb status --kb-id KB_ID --task-run-id RUN_ID` with the IDs from collection start to view progress, billable count, precharge, refund, additional charge and final cost for one run. Pending and unavailable bills have distinct states.
+- `account credits` accepts negative balances. `account overview` reads the net balance, active subscription and current period credits in one request, distinguishing zero from an unavailable balance.
+- `kb platforms` includes platform profiles and minimum targets supplied by the server. Plan confirmation shows ordered keywords, targets, content preferences and any reductions by platform. Hosts ask again when a requested quantity changes. Actual usage determines the cost and a strict spending cap cannot be guaranteed.
+- Refresh the CLI and host plugin branding.
+
+`account overview` and `kb status` require updated server endpoints. Older servers may return 404. Use `account credits` for the balance or `kb get` for knowledge base status. Cumulative row counts cannot establish the cost of one run.
 
 ## 0.1.23
 

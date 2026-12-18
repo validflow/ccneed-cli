@@ -21,6 +21,7 @@ func kbCommand(connection *connectionConfig) *cobra.Command {
 	command.AddCommand(kbListCommand(connection))
 	command.AddCommand(kbGetCommand(connection))
 	command.AddCommand(kbWatchCommand(connection))
+	command.AddCommand(kbStatusCommand(connection))
 	command.AddCommand(kbPlatformsCommand(connection))
 	command.AddCommand(kbStatsCommand(connection))
 	command.AddCommand(kbPlanCommand(connection), kbStartCommand(connection), kbExportCommand(connection))

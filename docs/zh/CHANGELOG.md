@@ -2,15 +2,23 @@
 
 [English](../en/CHANGELOG.md) · 中文
 
-## 0.1.24
+## 0.1.25
 
 - 全面适配电商数据接入（CCN-1419）：`kb platforms` 支持 `domain: "commerce"` 电商平台能力矩阵（放宽社媒专属媒体/排序校验），避免电商平台放量时触发 `invalid_response`。
 - `kb stats` 支持展示双域统计（电商商品/评价数、类目、属性标签、严重度分布）；`kb export` 新增 `--dataset all|social|commerce` 参数、支持混采知识库 CSV `.zip`（含 `posts.csv` + `commerce.csv`）与双域 JSON 导出，并补齐 `content_type` 与 `size_bytes` 输出字段。
 - 新增 `ccneed kb watch --kb-id <id> [--timeout 5m] [--output <path>]` 有界观察知识库采集就绪/失败状态（对齐 `tasks watch`）；`kb start` 改为省略 `--request-id` 时自动生成幂等 UUID（对齐 `ccneed run`）；`kb plan` 支持 `platforms[].keywords` 直接传入字符串数组并自动规范化。
-- 升级采集确认 Hook 与 Skill 引导：完整支持 10 个电商平台名称、`commerce_settings`（商品+评价 10:90 / 仅商品 / 仅评价）、社媒与电商统一 10:90 混采提示及 Temu 静默降级提示，并明确向用户呈现社媒与电商选择。
-- 关键词方案改为平级展示与配额均分，并通过 `kb platforms` 按需请求服务端 `platform_profiles` 平台画像（CCN-1403）；同步新版圆角品牌图标与中英文 wordmark 资产（CCN-1399）。
+- 升级采集确认 Hook、Skill 引导与中英文 README：完整支持 10 个电商平台名称、`commerce_settings`（商品+评价 10:90 / 仅商品 / 仅评价）、社媒与电商统一 10:90 混采提示及 Temu 静默降级提示，并明确向用户呈现社媒与电商选择。
 
 电商平台能力矩阵、社媒/电商统一 10:90 混采、双域 `kb stats` 以及混采 `.zip` 导出需要配套 Club 服务端部署。
+
+## 0.1.24
+
+- 新增 `ccneed kb status --kb-id KB_ID --task-run-id RUN_ID`，可按启动时返回的两个编号查看单次采集进度、实际计费条数、预扣、退款、补扣和最终费用。待结算与暂无账单会分别标明。
+- `account credits` 支持显示负余额。`account overview` 一次查询账户净余额、当前套餐和当期套餐积分，区分余额为零和暂无数据。
+- `kb platforms` 返回服务端提供的最低配额和平台画像。确认方案时按平台展示平级关键词、采集目标、内容偏好和缩量情况。用户指定的数量发生变化时须重新确认。采集按实际用量计费，无法保证严格的积分上限。
+- 更新 CLI 和宿主插件的品牌图标。
+
+`account overview` 和 `kb status` 需要配套服务端接口。旧版服务可能返回 404。此时可用 `account credits` 查询余额，或用 `kb get` 查看知识库状态。知识库累计条数不能用于推算单次费用。
 
 ## 0.1.23
 

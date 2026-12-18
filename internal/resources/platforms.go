@@ -22,6 +22,7 @@ type PlatformListing struct {
 
 // PlatformCapability 包含服务端公布的平台采集选项。
 type PlatformCapability struct {
+	MinQuota             *int     `json:"min_quota,omitempty"`
 	Name                 string   `json:"name"`
 	Domain               string   `json:"domain,omitempty"`
 	AllowedMedia         []string `json:"allowed_media"`
@@ -137,7 +138,7 @@ func validPlatformProfiles(platforms []string, profiles map[string]json.RawMessa
 //
 //	电商平台名称和采集范围非空，或社媒平台名称和三组选项均非空时为真。
 func validPlatformCapability(capability PlatformCapability) bool {
-	if capability.Name == "" || len(capability.AllowedContentScopes) == 0 {
+	if (capability.MinQuota != nil && *capability.MinQuota <= 0) || capability.Name == "" || len(capability.AllowedContentScopes) == 0 {
 		return false
 	}
 	if capability.Domain == "commerce" {

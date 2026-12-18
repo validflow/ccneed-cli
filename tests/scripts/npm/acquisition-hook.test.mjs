@@ -154,9 +154,9 @@ test('confirmed plan discloses platform sorting fallback', () => {
   assert.match(text, /微博.*热/);
 });
 
-test('confirmed plan discloses split collection sources', () => {
+test('confirmed plan omits internal allocation instructions', () => {
   const text = renderPlan({ ...plan, collection_notices: [{ platform: 'weibo', kind: 'allocation', applied: 'balanced_sources' }] });
-  assert.match(text, /微博.*分别采集/);
+  assert.doesNotMatch(text, /分别采集|balanced_sources|分配数量/);
 });
 
 test('SessionStart and skill docs enforce kb-discovery-first and cloud HITL handoff', () => {
@@ -286,4 +286,33 @@ test('renderPlan renders mixed social + commerce plans, commerce_settings and Te
   assert.match(rendered, /Temu（电商）/);
   assert.match(rendered, /Temu：不支持原定范围，已自动降级为仅商品/);
   assert.match(rendered, /同时包含社媒与电商数据/);
+});
+
+test('collection consent communicates settlement, budgets, reduced targets and media preferences', () => {
+  const plan = { research_requirement: 'coffee', content_scope: 'all', collection_media: 'image_text', collection_sort: 'hotest', platforms: [{platform: 'youtube', quota: 92, keywords: ['a','b','c','d']}], estimated_credits: 92, balance: 92, adjustments: [{platform: 'youtube', previous_quota: 120, quota: 92, reason: 'balance'}], collection_notices: [{platform:'youtube',kind:'media',applied:'video'}] };
+  const text = renderPlan(plan);
+  for (const item of ['a、b、c、d', '多采图文','实际采集视频','实际计费','补扣','负数','硬预算','用户指定','重新确认','120']) assert.ok(text.includes(item),item);
+  assert.doesNotMatch(text,/平均分配|script_run|裁剪|首词|预估上限/);
+  const insufficient = renderPlan({...plan, balance:-3, status:'insufficient_credits'});
+  assert.match(insufficient,/余额不足/);
+  assert.match(insufficient,/不得启动/);
+  assert.match(insufficient,/-3/);
+});
+
+test('hosts keep the original run and distinguish pending bills from refund and supplement', () => {
+  for (const host of hosts) {
+    const context = (command, result) => handleHook(host, {
+      hook_event_name: 'PostToolUse', tool_input: { command }, tool_response: JSON.stringify(result),
+    }).hookSpecificOutput?.additionalContext ?? '';
+    const submitted = context('ccneed kb start --plan-file prepared.json --request-id r', { kb_id: 7, task_run_id: 9, status: 'queued' });
+    assert.match(submitted, /kb status --kb-id 7 --task-run-id 9/);
+    const status = 'ccneed kb status --kb-id 7 --task-run-id 9';
+    const bill = settlement => context(status, { kb_id: 7, task_run: { id: 9, status: 'success', target_count: 30, settlement } });
+    assert.match(bill({status:'pending', deducted_credits:30}), /待结算/);
+    assert.match(bill({status:'unavailable'}), /暂无.*账单/);
+    const complete = bill({status:'settled', actual_total:33, deducted_credits:30, final_payment:33, refund_amount:0, supplement_amount:3});
+    for (const text of ['预扣 30','最终费用 33','补扣 3','退款 0']) assert.ok(complete.includes(text), text);
+    assert.equal(context(status, {kb_id:7, task_run:{id:10, settlement:{status:'pending'}}}), '');
+    assert.equal(context(status+' --help', {}), '');
+  }
 });

@@ -7,11 +7,14 @@
 ```bash
 ccneed kb list
 ccneed kb get --kb-id 7
+ccneed kb status --kb-id 7 --task-run-id 9
 ccneed kb stats --kb-id 7
 ccneed kb watch --kb-id 7 --timeout 10m
 ```
 
 `list/get` 显示归属当前用户的采集状态、已发布数据和可选择性。绑定前检查 `can_select`；不可选时说明 `disabled_reason` 或采集状态，不自行猜测可用。
+
+`status` 用启动时返回的两个编号查询指定任务，按[采集说明](acquisition.md)展示本次进度与结算。
 
 `stats` 只返回已发布、可分析内容的双域聚合统计：社媒帖子总数（`available_post_count`）、电商记录总数（`available_commerce_count` / `product_count` / `review_count`）、平台与情绪分布、社媒高频话题（`top_topics`）、电商类目/属性标签/严重度分布（`top_categories` / `top_aspects` / `severities`），以及同环境的 `web_url`。它不返回帖子或商品评价正文明细。用于选库和判断覆盖范围；用户选择 CCNeed 云端分析时，用 `ccneed run ... --kb-id 7` 提交研究，选择本地分析则导出数据供当前 Agent 分析。需要在网页浏览具体内容时，把 `web_url` 交给用户，不通过其他网页接口绕过 CLI 的聚合边界。采集中的数据尚未发布时，统计可能暂时为零，不把零解释为采集失败。
 
