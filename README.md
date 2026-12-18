@@ -5,7 +5,7 @@
     <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-dark.gif">
     <img src="assets/wordmark-light.gif" width="550" alt="CCNeed CLI">
   </picture></p>
-  <p>Social data collection and cloud research for your Agent.</p>
+  <p>Social &amp; e-commerce data collection and cloud research for your Agent.</p>
   <p><a href="README.zh.md">中文</a> | <a href="README.md">English</a></p>
   <p>
     <a href="https://x.com/CCNeed_ai"><img src="https://img.shields.io/badge/X-CCNeed-333840?style=flat&amp;logo=x&amp;logoColor=white&amp;labelColor=15171A" alt="X: CCNeed"></a>
@@ -20,11 +20,11 @@
   </p>
 </div>
 
-CCNeed connects your Agent to social data collection and cloud research through a CLI and native plugins.
+CCNeed connects your Agent to social & e-commerce data collection and cloud research through a CLI and native plugins.
 
 ## What you can do
 
-- **Get data:** collect into a knowledge base and export CSV or JSON for your own Agent.
+- **Get data:** collect social posts and e-commerce products/reviews into a knowledge base, then export CSV, mixed-dataset ZIP, or JSON for your own Agent.
 - **Run cloud research:** analyze knowledge bases and files with CCNeed's cloud Agent, then download the report.
 - **Review before collecting:** adjust keywords, collection targets and budget, then confirm the plan before collection starts.
 
@@ -95,10 +95,11 @@ For existing data, export it without starting a research conversation:
 
 ```bash
 ccneed kb export --kb-id KB_ID --format csv
+ccneed kb export --kb-id KB_ID --format csv --dataset commerce
 ccneed kb export --kb-id KB_ID --format json
 ```
 
-For new data, your agent prepares a plan with `kb plan`, presents it conversationally and runs `kb start` after your confirmation. Once collection and tagging finish, the Agent normally exports and delivers CSV automatically; requested formats and destinations take priority. See [collection instructions](skills/ccneed/references/acquisition.md).
+For new data, your agent prepares a plan with `kb plan`, presents it conversationally, runs `kb start` after your confirmation, and follows progress with `kb watch`. Once collection and tagging finish, the Agent normally exports and delivers CSV (or a ZIP containing `posts.csv` and `commerce.csv` for mixed datasets) automatically; requested formats and destinations take priority. See [collection instructions](skills/ccneed/references/acquisition.md).
 
 When you request analysis without choosing where it runs, the Agent offers CCNeed cloud analysis (recommended), local analysis by your Agent, or data only. An explicit choice is respected; exporting data directly never starts analysis.
 
@@ -118,10 +119,11 @@ The [Agent Skill](skills/ccneed/SKILL.md) covers the remaining commands, includi
 | What you need | Command |
 | --- | --- |
 | 💳 Check credits and subscription | `ccneed account overview` |
-| 🌐 Discover collection platforms and their supported settings | `ccneed kb platforms` |
+| 🌐 Discover social & e-commerce platforms and settings | `ccneed kb platforms` |
 | 📚 Explore knowledge bases | `ccneed kb list` |
 | 📝 Prepare a collection plan | `ccneed kb plan --plan-file plan.json --output prepared.json` |
-| 📤 Export knowledge-base data | `ccneed kb export --kb-id KB_ID --format csv` |
+| ⏱️ Watch collection progress | `ccneed kb watch --kb-id KB_ID` |
+| 📤 Export knowledge-base data (`all`/`social`/`commerce`) | `ccneed kb export --kb-id KB_ID --format csv` |
 | 🚀 Start cloud research | `ccneed run "Your question" --kb-id KB_ID` |
 
 Use `ccneed <command> --help` for options and required arguments.

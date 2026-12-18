@@ -5,7 +5,7 @@
     <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-dark.gif">
     <img src="assets/wordmark-light.gif" width="550" alt="CCNeed CLI">
   </picture></p>
-  <p>让你的 Agent 获取社交数据，或交给云端 Agent 分析。</p>
+  <p>让你的 Agent 获取社媒与电商数据，或交给云端 Agent 分析。</p>
   <p><a href="README.zh.md">中文</a> | <a href="README.md">English</a></p>
   <p>
     <a href="https://x.com/CCNeed_ai"><img src="https://img.shields.io/badge/X-CCNeed-333840?style=flat&amp;logo=x&amp;logoColor=white&amp;labelColor=15171A" alt="X：CCNeed"></a>
@@ -20,11 +20,11 @@
   </p>
 </div>
 
-通过 CLI 和原生插件，把你的 Agent 连接到 CCNeed 的社媒数据采集与云端研究能力。
+通过 CLI 和原生插件，把你的 Agent 连接到 CCNeed 的社媒与电商数据采集及云端研究能力。
 
 ## 可以做什么
 
-- **获取数据：**采集到知识库，导出 CSV 或 JSON，交给自己的 Agent 分析。
+- **获取数据：**采集社媒内容与电商商品/评价到知识库，导出 CSV、混采 ZIP 或 JSON，交给自己的 Agent 分析。
 - **云端研究：**让 CCNeed 云端 Agent 分析知识库和文件，下载研究报告。
 - **采集前确认：**调整关键词、采集目标和预算，在对话中确认方案后执行采集。
 
@@ -95,10 +95,11 @@ ccneed account credits
 
 ```bash
 ccneed kb export --kb-id KB_ID --format csv
+ccneed kb export --kb-id KB_ID --format csv --dataset commerce
 ccneed kb export --kb-id KB_ID --format json
 ```
 
-需要新数据时，Agent 通过 `kb plan` 准备方案，用自然语言展示并等待对话确认，确认后执行 `kb start`。采集、打标完成后，Agent 通常自动导出 CSV 并交付本地文件；指定格式与目录优先。详见[采集说明](skills/ccneed/references/acquisition.md)。
+需要新数据时，Agent 通过 `kb plan` 准备方案，用自然语言展示并等待对话确认，确认后执行 `kb start` 并用 `kb watch` 跟踪进度。采集、打标完成后，Agent 通常自动导出 CSV（混采知识库默认导出含 `posts.csv` 与 `commerce.csv` 的 ZIP）并交付本地文件；指定格式与目录优先。详见[采集说明](skills/ccneed/references/acquisition.md)。
 
 需要分析但未指定分析主体时，Agent 会介绍 CCNeed 云端分析（推荐）、当前 Agent 本地分析和只要数据三种选择。已明确的选择会被尊重；直接导出数据不会启动分析。
 
@@ -118,10 +119,11 @@ ccneed run "研究 iPhone 18 的相关讨论并生成报告" --kb-id KB_ID --fil
 | 想做什么 | 命令 |
 | --- | --- |
 | 💳 查看积分、订阅 | `ccneed account overview` |
-| 🌐 查询可采集平台及支持的设置 | `ccneed kb platforms` |
+| 🌐 查询可采集的社媒与电商平台及设置 | `ccneed kb platforms` |
 | 📚 查看知识库 | `ccneed kb list` |
 | 📝 准备采集方案 | `ccneed kb plan --plan-file plan.json --output prepared.json` |
-| 📤 导出知识库数据 | `ccneed kb export --kb-id KB_ID --format csv` |
+| ⏱️ 跟踪采集与打标进度 | `ccneed kb watch --kb-id KB_ID` |
+| 📤 导出知识库数据（支持 `all`/`social`/`commerce`） | `ccneed kb export --kb-id KB_ID --format csv` |
 | 🚀 开启云端研究 | `ccneed run "你的研究问题" --kb-id KB_ID` |
 
 具体参数可用 `ccneed <命令> --help` 查看。
