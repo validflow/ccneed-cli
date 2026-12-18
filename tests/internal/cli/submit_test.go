@@ -140,7 +140,7 @@ func TestRunReclaimsEmptyConversationAfterDefiniteTurnRejection(t *testing.T) {
 		}
 	})
 	code, output := run("run", "Analyze iPhone 18")
-	if code == 0 || deleted.Load() != 1 || !strings.Contains(output, "request_failed") {
+	if code == 0 || deleted.Load() != 1 || !strings.Contains(output, "insufficient_credits") {
 		t.Fatalf("exit=%d deleted=%d output=%s", code, deleted.Load(), output)
 	}
 }
