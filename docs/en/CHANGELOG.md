@@ -2,6 +2,15 @@
 
 English · [中文](../zh/CHANGELOG.md)
 
+## 0.1.24
+
+- Use `ccneed kb status --kb-id KB_ID --task-run-id RUN_ID` with the IDs from collection start to view progress, billable count, precharge, refund, additional charge and final cost for one run. Pending and unavailable bills have distinct states.
+- `account credits` accepts negative balances. `account overview` reads the net balance, active subscription and current period credits in one request, distinguishing zero from an unavailable balance.
+- `kb platforms` includes platform profiles and minimum targets supplied by the server. Plan confirmation shows ordered keywords, targets, content preferences and any reductions by platform. Hosts ask again when a requested quantity changes. Actual usage determines the cost and a strict spending cap cannot be guaranteed.
+- Refresh the CLI and host plugin branding.
+
+`account overview` and `kb status` require updated server endpoints. Older servers may return 404. Use `account credits` for the balance or `kb get` for knowledge base status. Cumulative row counts cannot establish the cost of one run.
+
 ## 0.1.23
 
 - Guide hosts to check existing knowledge bases (`ccneed kb list`) before starting new research, reuse matching knowledge bases directly, and ask whether to collect social-media data when none match instead of skipping collection.
