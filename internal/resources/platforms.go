@@ -22,6 +22,7 @@ type PlatformListing struct {
 
 // PlatformCapability 包含服务端公布的平台采集选项。
 type PlatformCapability struct {
+	MinQuota             *int     `json:"min_quota,omitempty"`
 	Name                 string   `json:"name"`
 	AllowedMedia         []string `json:"allowed_media"`
 	AllowedContentScopes []string `json:"allowed_content_scopes"`
@@ -136,5 +137,5 @@ func validPlatformProfiles(platforms []string, profiles map[string]json.RawMessa
 //
 //	名称和三组选项均非空时为真。
 func validPlatformCapability(capability PlatformCapability) bool {
-	return capability.Name != "" && len(capability.AllowedMedia) > 0 && len(capability.AllowedContentScopes) > 0 && len(capability.AllowedSorts) > 0
+	return (capability.MinQuota == nil || *capability.MinQuota > 0) && capability.Name != "" && len(capability.AllowedMedia) > 0 && len(capability.AllowedContentScopes) > 0 && len(capability.AllowedSorts) > 0
 }

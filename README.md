@@ -117,6 +117,7 @@ The [Agent Skill](skills/ccneed/SKILL.md) covers the remaining commands, includi
 
 | What you need | Command |
 | --- | --- |
+| Check one collection run and its final cost | `ccneed kb status --kb-id KB_ID --task-run-id RUN_ID` |
 | 💳 Check credits and subscription | `ccneed account overview` |
 | 🌐 Discover collection platforms and their supported settings | `ccneed kb platforms` |
 | 📚 Explore knowledge bases | `ccneed kb list` |

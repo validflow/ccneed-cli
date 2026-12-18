@@ -45,6 +45,8 @@ func statusCode(status int) string {
 	switch status {
 	case 401:
 		return "unauthorized"
+	case 402:
+		return "insufficient_credits"
 	case 403:
 		return "forbidden"
 	case 404:

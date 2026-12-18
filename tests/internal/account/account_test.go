@@ -26,7 +26,7 @@ func accountServer(t *testing.T, handler http.HandlerFunc) *account.Client {
 	return account.New(transport)
 }
 
-// overviewHandler 提供两个独立的既有读取接口，并验证认证请求。
+// overviewHandler 提供一次账户快照查询，并验证认证请求。
 func overviewHandler(t *testing.T, calls *atomic.Int32) http.HandlerFunc {
 	t.Helper()
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -35,10 +35,8 @@ func overviewHandler(t *testing.T, calls *atomic.Int32) http.HandlerFunc {
 			t.Error("not an authenticated read")
 		}
 		switch r.URL.Path {
-		case "/api/v1/payment/credits":
-			_, _ = fmt.Fprint(w, `{"left_credits":123,"is_pro":true,"details":{"private_metadata":"do-not-expose"}}`)
-		case "/api/v1/redemption/subscriptions":
-			_, _ = fmt.Fprint(w, `{"subscriptions":[{"id":123,"plan_name":"Personal","plan_level":1,"expired_at":"2027-01-01T00:00:00Z","private_metadata":"do-not-expose"}]}`)
+		case "/api/v1/usight-agent/account":
+			_, _ = fmt.Fprint(w, `{"credits":{"left_credits":123,"subscription_credits":0,"subscription_credit_status":"available","is_pro":true,"details":{"private_metadata":"do-not-expose"}},"subscriptions":[{"id":123,"plan_name":"Personal","plan_level":1,"expired_at":"2027-01-01T00:00:00Z","private_metadata":"do-not-expose"}]}`)
 		default:
 			t.Errorf("unexpected API %s", r.URL)
 			w.WriteHeader(404)
@@ -46,11 +44,11 @@ func overviewHandler(t *testing.T, calls *atomic.Int32) http.HandlerFunc {
 	}
 }
 
-func TestAccountOverviewUsesExistingReadEndpoints(t *testing.T) {
+func TestAccountOverviewUsesOneRead(t *testing.T) {
 	var calls atomic.Int32
 	client := accountServer(t, overviewHandler(t, &calls))
 	result, err := client.Overview(context.Background())
-	if err != nil || result.Credits.LeftCredits != 123 || len(result.Subscriptions) != 1 || calls.Load() != 2 {
+	if err != nil || result.Credits.LeftCredits != 123 || len(result.Subscriptions) != 1 || calls.Load() != 1 {
 		t.Fatalf("overview=%+v error=%v calls=%d", result, err, calls.Load())
 	}
 	data, err := json.Marshal(result)
@@ -62,8 +60,8 @@ func TestAccountOverviewUsesExistingReadEndpoints(t *testing.T) {
 	}
 }
 
-func TestBalanceRejectsMissingAndNegativeValues(t *testing.T) {
-	for _, response := range []string{`{}`, `{"left_credits":null}`, `{"left_credits":-1}`} {
+func TestBalanceRejectsMissingAndNonnumericValues(t *testing.T) {
+	for _, response := range []string{`{}`, `{"left_credits":null}`, `{"left_credits":"-1"}`} {
 		client := accountServer(t, func(w http.ResponseWriter, r *http.Request) { _, _ = fmt.Fprint(w, response) })
 		if _, err := client.Credits(context.Background()); err == nil {
 			t.Fatalf("accepted invalid balance %s", response)

@@ -139,12 +139,43 @@ func (c *Client) DoJSON(ctx context.Context, method, path string, query url.Valu
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return &Error{Code: statusCode(response.StatusCode), Status: response.StatusCode}
+		return &Error{Code: responseCode(path, response), Status: response.StatusCode}
 	}
 	if result == nil {
 		return nil
 	}
 	return decodeResponse(response.Body, result)
+}
+
+// responseCode 仅从明确的采集错误中读取白名单原因，不输出响应正文。
+//
+// Args:
+//
+//	endpoint: 当前请求路径。
+//	response: 由调用方负责关闭的错误响应。
+//
+// Returns:
+//
+//	已知业务原因或通用 HTTP 错误码。
+func responseCode(endpoint string, response *http.Response) string {
+	status := response.StatusCode
+	if endpoint != "/api/v1/usight-agent/kbs/start" || (status != 400 && status != 409 && status != 422) {
+		return statusCode(status)
+	}
+	var result struct {
+		Detail struct {
+			Reason string `json:"reason_code"`
+		} `json:"detail"`
+	}
+	if decodeResponse(io.LimitReader(response.Body, 16*1024), &result) != nil {
+		return statusCode(status)
+	}
+	switch result.Detail.Reason {
+	case "insufficient_credits", "quote_changed", "invalid_prepared_plan", "idempotency_plan_conflict",
+		"invalid_platform_quota", "invalid_keyword_plan", "invalid_collection_sort", "kb_not_ready", "unsupported_content_scope":
+		return result.Detail.Reason
+	}
+	return statusCode(status)
 }
 
 // jsonRequest 只在已绑定 origin 的 /api/v1 路径构造请求。
