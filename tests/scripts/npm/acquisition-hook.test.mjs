@@ -261,6 +261,33 @@ test('tasks get/watch PostToolUse provides fallback guidance for kb_selection, c
   assert.match(kimiResult.hookSpecificOutput.additionalContext, /kb_selection/);
 });
 
+test('renderPlan renders mixed social + commerce plans, commerce_settings and Temu degradation notice', () => {
+  const rendered = renderPlan({
+    research_requirement: '分析便携咖啡机的社媒口碑与电商评价',
+    content_scope: 'all',
+    collection_media: 'image_text',
+    collection_sort: 'hotest',
+    commerce_settings: { content_scope: 'all' },
+    platforms: [
+      { platform: 'reddit', quota: 100, keywords: ['portable espresso maker review'] },
+      { platform: 'amazon', quota: 100, keywords: ['portable espresso maker'] },
+      { platform: 'temu', quota: 40, keywords: ['travel coffee maker'] },
+    ],
+    estimated_credits: 240,
+    balance: 1000,
+    collection_notices: [
+      { platform: 'temu', kind: 'commerce_scope', requested: 'all', applied: 'product', reason: 'platform_reviews_unavailable' },
+    ],
+  });
+  assert.match(rendered, /社媒采集设置/);
+  assert.match(rendered, /电商采集设置.*商品和评价（10:90）/);
+  assert.match(rendered, /Reddit（社媒）/);
+  assert.match(rendered, /Amazon（电商）/);
+  assert.match(rendered, /Temu（电商）/);
+  assert.match(rendered, /Temu：不支持原定范围，已自动降级为仅商品/);
+  assert.match(rendered, /同时包含社媒与电商数据/);
+});
+
 test('collection consent communicates settlement, budgets, reduced targets and media preferences', () => {
   const plan = { research_requirement: 'coffee', content_scope: 'all', collection_media: 'image_text', collection_sort: 'hotest', platforms: [{platform: 'youtube', quota: 92, keywords: ['a','b','c','d']}], estimated_credits: 92, balance: 92, adjustments: [{platform: 'youtube', previous_quota: 120, quota: 92, reason: 'balance'}], collection_notices: [{platform:'youtube',kind:'media',applied:'video'}] };
   const text = renderPlan(plan);

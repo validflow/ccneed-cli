@@ -18,17 +18,20 @@ import (
 //	按数字 KB 标识导出 CSV 或 JSON 的命令。
 func kbExportCommand(connection *connectionConfig) *cobra.Command {
 	var kbID int64
-	var format, output string
+	var format, dataset, output string
 	command := &cobra.Command{Use: "export", Short: "Save existing knowledge-base data as CSV or JSON for local analysis", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := resources.ValidateKBExport(kbID, format, output); err != nil {
+				return err
+			}
+			if err := resources.ValidateKBExportDataset(dataset); err != nil {
 				return err
 			}
 			client, err := connection.client(cmd.Context())
 			if err != nil {
 				return err
 			}
-			result, err := resources.New(client).ExportKnowledgeBase(cmd.Context(), kbID, format, output)
+			result, err := resources.New(client).ExportKnowledgeBaseWithDataset(cmd.Context(), kbID, format, dataset, output)
 			if err != nil {
 				return err
 			}
@@ -36,6 +39,7 @@ func kbExportCommand(connection *connectionConfig) *cobra.Command {
 		}}
 	command.Flags().Int64Var(&kbID, "kb-id", 0, "Owned knowledge-base numeric ID")
 	command.Flags().StringVar(&format, "format", "csv", "Data format: csv or json")
+	command.Flags().StringVar(&dataset, "dataset", "all", "Dataset scope: all, social, or commerce")
 	command.Flags().StringVar(&output, "output", "", "Optional new local file; otherwise use the KB ID/name/UTC filename supplied by the server")
 	return command
 }

@@ -82,6 +82,53 @@ func (c *Client) KnowledgeBaseStatus(ctx context.Context, id int64) (KnowledgeBa
 	return KnowledgeBase{}, &api.Error{Code: "not_found"}
 }
 
+// validKBDistributionGroups 检查一组分类分布桶标签非空且计数不超过对应上界。
+//
+// Args:
+//
+//	groups: 需要校验的分布桶列表集合。
+//	maxCount: 允许的最大桶计数上界。
+//
+// Returns:
+//
+//	所有桶合法时为真。
+func validKBDistributionGroups(groups [][]KBDistribution, maxCount int64) bool {
+	for _, group := range groups {
+		for _, bucket := range group {
+			if bucket.Label == "" || bucket.Count < 0 || bucket.Count > maxCount {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// validKBStats 校验服务端返回的社媒与电商双域统计边界。
+//
+// Args:
+//
+//	stats: 服务端返回的知识库聚合统计。
+//	id: 请求的知识库正整数标识。
+//
+// Returns:
+//
+//	计数、数组上限及所有分布桶均合法时为真。
+func validKBStats(stats KnowledgeBaseStats, id int64) bool {
+	if stats.KBID != id || stats.AvailablePostCount < 0 || stats.AvailableCommerceCount < 0 {
+		return false
+	}
+	if stats.ProductCount < 0 || stats.ReviewCount < 0 {
+		return false
+	}
+	if len(stats.TopTopics) > 8 || len(stats.TopCategories) > 10 || len(stats.TopAspects) > 10 {
+		return false
+	}
+	totalAvailable := stats.AvailablePostCount + stats.AvailableCommerceCount
+	return validKBDistributionGroups([][]KBDistribution{stats.Platforms, stats.Sentiments}, totalAvailable) &&
+		validKBDistributionGroups([][]KBDistribution{stats.TopTopics}, stats.AvailablePostCount) &&
+		validKBDistributionGroups([][]KBDistribution{stats.TopCategories, stats.TopAspects, stats.Severities}, stats.AvailableCommerceCount)
+}
+
 // KnowledgeBaseStatistics 读取用户知识库的已发布聚合，不请求帖子正文。
 //
 // Args:
@@ -105,15 +152,8 @@ func (c *Client) KnowledgeBaseStatistics(ctx context.Context, id int64) (Knowled
 	if err := c.api.DoJSON(ctx, http.MethodGet, path, nil, nil, &stats); err != nil {
 		return KnowledgeBaseStats{}, err
 	}
-	if stats.KBID != id || stats.AvailablePostCount < 0 || len(stats.TopTopics) > 8 {
+	if !validKBStats(stats, id) {
 		return KnowledgeBaseStats{}, &api.Error{Code: "invalid_response"}
-	}
-	for _, group := range [][]KBDistribution{stats.Platforms, stats.Sentiments, stats.TopTopics} {
-		for _, bucket := range group {
-			if bucket.Label == "" || bucket.Count < 0 || bucket.Count > stats.AvailablePostCount {
-				return KnowledgeBaseStats{}, &api.Error{Code: "invalid_response"}
-			}
-		}
 	}
 	return stats, nil
 }
