@@ -43,7 +43,7 @@ function fixture() {
   mkdirSync(join(root, 'skills', 'ccneed', 'references'));
   for (const name of ['auth', 'account', 'tasks', 'resources']) writeFileSync(join(root, 'skills', 'ccneed', 'references', name + '.md'), 'fixture reference');
   mkdirSync(join(root, 'scripts', 'npm'), { recursive: true });
-  for (const file of ['install.mjs', 'run.mjs', 'setup.mjs', 'skills.mjs', 'plugin.mjs', 'additional-plugins.mjs', 'install-errors.mjs']) writeFileSync(join(root, 'scripts', 'npm', file), 'fixture source');
+  for (const file of ['install.mjs', 'run.mjs', 'setup.mjs', 'skills.mjs', 'plugin.mjs', 'additional-plugins.mjs', 'install-errors.mjs', 'update.mjs']) writeFileSync(join(root, 'scripts', 'npm', file), 'fixture source');
   mkdirSync(join(root, 'hooks'));
   writeFileSync(join(root, 'hooks', 'acquisition.mjs'), 'fixture shared hook');
   mkdirSync(join(root, '.kimi-plugin'));

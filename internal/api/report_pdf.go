@@ -78,6 +78,7 @@ func (c *Client) reportPDFRequest(ctx context.Context, threadID, artifactID stri
 	if c.token != "" {
 		request.Header.Set("Authorization", "Bearer "+c.token)
 	}
+	c.attachClientVersion(request)
 	return request, nil
 }
 
@@ -104,8 +105,9 @@ func (c *Client) copyPDFResponse(request *http.Request, output io.Writer, limit 
 		return 0, &Error{Code: "transport_error", cause: err}
 	}
 	defer func() { _ = response.Body.Close() }()
+	c.observeResponse(response)
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return 0, &Error{Code: statusCode(response.StatusCode), Status: response.StatusCode}
+		return 0, c.statusError(response)
 	}
 	mediaType, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
 	if err != nil || mediaType != "application/pdf" {

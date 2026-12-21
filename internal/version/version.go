@@ -19,6 +19,42 @@ var stablePattern = regexp.MustCompile(`^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|
 //	合法稳定 SemVer 时返回 true。
 func IsStable(value string) bool { return stablePattern.MatchString(value) }
 
+// Normalize 去除稳定版本号前导 v；非法或非稳定值返回空字符串。
+//
+// Args:
+//
+//	value: 候选稳定版本字符串。
+//
+// Returns:
+//
+//	规范化后的稳定版本号，或空字符串。
+func Normalize(value string) string {
+	trimmed := strings.TrimSpace(value)
+	if !IsStable(trimmed) {
+		return ""
+	}
+	return strings.TrimPrefix(trimmed, "v")
+}
+
+// Equal 比较两个稳定版本的主次修订号是否相同。
+//
+// Args:
+//
+//	left: 左侧候选版本。
+//	right: 右侧候选版本。
+//
+// Returns:
+//
+//	两者皆为稳定版本且三段数字相等时返回 true。
+func Equal(left, right string) bool {
+	a := stablePattern.FindStringSubmatch(strings.TrimSpace(left))
+	b := stablePattern.FindStringSubmatch(strings.TrimSpace(right))
+	if a == nil || b == nil {
+		return false
+	}
+	return a[1] == b[1] && a[2] == b[2] && a[3] == b[3]
+}
+
 // Info 是编译时注入的非敏感发行身份。
 type Info struct {
 	Version string `json:"version"`

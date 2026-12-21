@@ -53,6 +53,7 @@
     "scripts/npm/plugin.mjs",
     "scripts/npm/additional-plugins.mjs",
     "scripts/npm/install-errors.mjs",
+    "scripts/npm/update.mjs",
     "plugins/",
     "openclaw.plugin.json",
     "marketplace.json",

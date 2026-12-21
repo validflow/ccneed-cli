@@ -30,7 +30,8 @@ func Run(ctx context.Context, args []string, options Options) int {
 				Message string `json:"message"`
 				Status  int    `json:"http_status,omitempty"`
 			} `json:"error"`
-			Recovery *tasks.Recovery `json:"recovery,omitempty"`
+			Recovery *tasks.Recovery  `json:"recovery,omitempty"`
+			Upgrade  *api.UpgradeInfo `json:"upgrade,omitempty"`
 		}{}
 		response.Error.Code = "command_failed"
 		response.Error.Message = "Command failed. Run ccneed --help for available commands."
@@ -38,7 +39,11 @@ func Run(ctx context.Context, args []string, options Options) int {
 		if errors.As(err, &apiError) {
 			response.Error.Code = apiError.Code
 			response.Error.Status = apiError.Status
+			response.Upgrade = apiError.Upgrade
 			response.Error.Message = "Service request failed. Check authentication, service availability and command inputs."
+			if apiError.Code == "upgrade_required" {
+				response.Error.Message = "CLI version is below the minimum required version. Run ccneed update to upgrade."
+			}
 		}
 		var submission *tasks.SubmissionError
 		if errors.As(err, &submission) {

@@ -11,6 +11,8 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"github.com/validflow/ccneed-cli/internal/version"
 )
 
 const requestTimeout = 30 * time.Second
@@ -18,9 +20,87 @@ const maxJSONBytes = 4 * 1024 * 1024
 
 // Client 将每个请求和凭证绑定到一个明确选择的服务 origin。
 type Client struct {
-	origin *url.URL
-	token  string
-	http   *http.Client
+	origin        *url.URL
+	token         string
+	http          *http.Client
+	clientVersion string
+	onRelease     func(origin, latest, minimum string)
+}
+
+// WithClientVersion 绑定当前稳定构建版本，供请求头和 426 升级提示使用。
+//
+// Args:
+//
+//	current: 当前 CLI 构建版本，非稳定值不发送。
+//
+// Returns:
+//
+//	当前客户端实例，便于链式配置。
+func (c *Client) WithClientVersion(current string) *Client {
+	if c != nil {
+		c.clientVersion = version.Normalize(current)
+	}
+	return c
+}
+
+// WithReleaseObserver 注册响应头版本回调，仅传递已校验的公开稳定版本。
+//
+// Args:
+//
+//	observer: 接收 origin、最新版本和最低兼容版本的回调函数。
+//
+// Returns:
+//
+//	当前客户端实例，便于链式配置。
+func (c *Client) WithReleaseObserver(observer func(origin, latest, minimum string)) *Client {
+	if c != nil {
+		c.onRelease = observer
+	}
+	return c
+}
+
+// attachClientVersion 在已配置的稳定版本存在时附加 X-CCNeed-CLI-Version 请求头。
+//
+// Args:
+//
+//	request: 待发出的同源 HTTP 请求。
+func (c *Client) attachClientVersion(request *http.Request) {
+	if c != nil && c.clientVersion != "" {
+		request.Header.Set("X-CCNeed-CLI-Version", c.clientVersion)
+	}
+}
+
+// observeResponse 提取服务端附带的公开版本响应头并通知观察者。
+//
+// Args:
+//
+//	response: 本次同源 HTTP 响应。
+func (c *Client) observeResponse(response *http.Response) {
+	if c == nil || c.onRelease == nil || response == nil {
+		return
+	}
+	latest := version.Normalize(response.Header.Get("X-CCNeed-CLI-Latest"))
+	minimum := version.Normalize(response.Header.Get("X-CCNeed-CLI-Min"))
+	if latest != "" || minimum != "" {
+		c.onRelease(c.Origin(), latest, minimum)
+	}
+}
+
+// statusError 将非 2xx 响应转换为安全的机器错误，并为 426 附加受控升级信息。
+//
+// Args:
+//
+//	response: 非 2xx HTTP 响应。
+//
+// Returns:
+//
+//	脱敏后的 API 错误。
+func (c *Client) statusError(response *http.Response) *Error {
+	err := &Error{Code: statusCode(response.StatusCode), Status: response.StatusCode}
+	if response.StatusCode == http.StatusUpgradeRequired {
+		err.Upgrade = parseUpgradeInfo(response, c.clientVersion)
+	}
+	return err
 }
 
 // New 创建不跟随重定向、不自动重试的 API 客户端。
@@ -138,7 +218,11 @@ func (c *Client) DoJSON(ctx context.Context, method, path string, query url.Valu
 		return &Error{Code: "transport_error", cause: err}
 	}
 	defer func() { _ = response.Body.Close() }()
+	c.observeResponse(response)
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		if response.StatusCode == http.StatusUpgradeRequired {
+			return c.statusError(response)
+		}
 		return &Error{Code: responseCode(path, response), Status: response.StatusCode}
 	}
 	if result == nil {
@@ -220,6 +304,7 @@ func (c *Client) jsonRequest(ctx context.Context, method, endpoint string, query
 	if c.token != "" {
 		request.Header.Set("Authorization", "Bearer "+c.token)
 	}
+	c.attachClientVersion(request)
 	return request, nil
 }
 

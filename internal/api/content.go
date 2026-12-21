@@ -41,8 +41,9 @@ func (c *Client) CopyContent(ctx context.Context, endpoint string, output io.Wri
 		return 0, "", &Error{Code: "transport_error", cause: err}
 	}
 	defer func() { _ = response.Body.Close() }()
+	c.observeResponse(response)
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return 0, "", &Error{Code: statusCode(response.StatusCode), Status: response.StatusCode}
+		return 0, "", c.statusError(response)
 	}
 	if response.ContentLength > limit {
 		return 0, "", &Error{Code: "response_too_large"}
