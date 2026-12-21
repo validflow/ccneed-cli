@@ -161,3 +161,70 @@ test('buildUpdateGuidance and hooks handle ask, auto, skip, min_version, drift a
   }, { pluginVersion: '0.1.23', updateState: { latest_version: '0.1.25' } });
   assert.match(openclawFallback.hookSpecificOutput.additionalContext, /ccneed update --agent openclaw/);
 });
+
+test('all 10 coding agent hosts propagate 426 upgrade_required and plugin version lookup works for Trae layout', async () => {
+  const { readPluginVersion } = await import('../../../skills/ccneed/scripts/update-state.mjs');
+  const { registerOpenClaw } = await import('../../../plugins/openclaw.mjs');
+  const { default: registerPi } = await import('../../../plugins/pi.mjs');
+  const { apply: applyDsh } = await import('../../../plugins/dsh/index.mjs');
+
+  // Verify Trae standalone plugin manifest lookup without package.json.
+  const traeRoot = mkdtempSync(join(tmpdir(), 'ccneed-trae-ver-'));
+  mkdirSync(join(traeRoot, '.codex-plugin'), { recursive: true });
+  mkdirSync(join(traeRoot, 'skills', 'ccneed', 'scripts'), { recursive: true });
+  writeFileSync(join(traeRoot, '.codex-plugin', 'plugin.json'), JSON.stringify({ name: 'ccneed', version: '0.1.24' }));
+  assert.equal(readPluginVersion(join(traeRoot, 'skills', 'ccneed', 'scripts')), '0.1.24');
+
+  const payload426 = JSON.stringify({
+    error: { code: 'upgrade_required', http_status: 426 },
+    upgrade: { current_version: '0.1.23', min_version: '0.1.24', latest_version: '0.1.25', command: 'ccneed update' },
+  });
+
+  // Command-hook hosts (7 hosts).
+  for (const host of ['claude', 'codex', 'workbuddy', 'kimi', 'zcode', 'qoder', 'trae']) {
+    const res = handleHook(host, {
+      hook_event_name: 'PostToolUse',
+      tool_input: { command: 'ccneed kb list' },
+      tool_response: { exit_code: 1, stdout: payload426 },
+    });
+    assert.match(res.hookSpecificOutput.additionalContext, new RegExp(`ccneed update --agent ${host}`), host);
+  }
+
+  // OpenClaw native event plugin on isError=true 426.
+  const ocHandlers = new Map();
+  registerOpenClaw({ on: (name, fn) => ocHandlers.set(name, fn) });
+  const ocCtx = { sessionKey: 's1', workspaceDir: traeRoot };
+  ocHandlers.get('before_tool_call')({ toolName: 'exec', toolCallId: 'c1', params: { command: 'ccneed kb list' } }, ocCtx);
+  const ocRes = ocHandlers.get('tool_result_persist')({
+    toolName: 'exec',
+    toolCallId: 'c1',
+    message: { isError: true, content: [{ type: 'text', text: payload426 }] },
+  }, ocCtx);
+  assert.match(ocRes.message.content.at(-1).text, /ccneed update --agent openclaw/);
+
+  // Pi native event plugin on isError=true 426.
+  const piHandlers = new Map();
+  registerPi({ on: (name, fn) => piHandlers.set(name, fn) });
+  const piRes = piHandlers.get('tool_result')({
+    toolName: 'bash',
+    isError: true,
+    input: { command: 'ccneed kb list' },
+    content: [{ type: 'text', text: payload426 }],
+  }, { cwd: traeRoot, sessionManager: { getSessionId: () => 'pi-s1' } });
+  assert.match(piRes.content.at(-1).text, /ccneed update --agent pi/);
+
+  // DSH Cordis plugin on result.isError=true 426.
+  const dshListeners = new Map();
+  applyDsh({
+    skills: { register() {} },
+    tools: { guard() {} },
+    workingDirectory: { get: () => traeRoot },
+    on: (name, fn) => dshListeners.set(name, fn),
+  });
+  const dshRes = await dshListeners.get('tools/post-execute')(
+    { name: 'bash', arguments: { command: 'ccneed kb list' }, agent: { id: 'a1', session: { id: 's1' } }, signal: new AbortController().signal },
+    { isError: true, value: { stdout: { text: payload426 } }, content: [{ type: 'text', text: payload426 }] },
+    async () => ({ kind: 'accept' }),
+  );
+  assert.match(dshRes.additionalContexts[0].content[0].text, /ccneed update --agent dsh/);
+});

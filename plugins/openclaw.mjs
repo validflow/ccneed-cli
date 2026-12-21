@@ -41,7 +41,8 @@ export function registerOpenClaw(api, options) {
     const input = pending.get(key);
     if (!input || event.toolName !== input.tool_name) return;
     pending.delete(key);
-    const result = handleHook('openclaw', { ...input, hook_event_name: 'PostToolUse', tool_response: event.isSynthetic || event.message?.isError ? null : event.message }, options);
+    const response = event.isSynthetic ? null : (event.message?.isError ? { isError: true, content: event.message.content } : event.message);
+    const result = handleHook('openclaw', { ...input, hook_event_name: 'PostToolUse', tool_response: response }, options);
     const context = result.hookSpecificOutput?.additionalContext;
     if (!context) return;
     return { message: { ...event.message, content: [...(event.message.content ?? []), { type: 'text', text: context }] } };

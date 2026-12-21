@@ -63,12 +63,13 @@ export function apply(ctx, options = {}) {
 
   ctx.on('tools/post-execute', async (exec, result, next) => {
     const prior = await next();
-    if (prior.kind !== 'accept' || result.isError || exec.signal.aborted) return prior;
+    if (prior.kind !== 'accept' || exec.signal.aborted) return prior;
     const response = Object.hasOwn(prior, 'value') ? prior.value : result.value;
     const stdout = response?.stdout;
     // Truncated or background output is never registered as a complete plan.
     const text = Object.hasOwn(prior, 'content') ? prior.content : stdout?.truncated ? '' : stdout?.text ?? result.content;
-    const output = checkedHook(ctx, exec, 'PostToolUse', options, text).hookSpecificOutput;
+    const payload = result.isError ? { isError: true, stdout: text } : text;
+    const output = checkedHook(ctx, exec, 'PostToolUse', options, payload).hookSpecificOutput;
     if (!output?.additionalContext) return prior;
     const context = { id: randomUUID(), role: 'user', source: { kind: 'ccneed-acquisition', form: 'instructions' }, content: [{ type: 'text', text: output.additionalContext }] };
     return { ...prior, additionalContexts: [...(prior.additionalContexts ?? []), context] };

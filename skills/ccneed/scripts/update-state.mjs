@@ -227,11 +227,26 @@ export async function refreshUpdateState({ statePath = defaultUpdateStatePath(),
  *   规范化稳定版本号，开发包或读取失败返回空字符串。
  */
 export function readPluginVersion(startDir) {
+  const manifestPaths = [
+    'package.json',
+    '.claude-plugin/plugin.json',
+    '.codex-plugin/plugin.json',
+    '.codebuddy-plugin/plugin.json',
+    '.kimi-plugin/plugin.json',
+    '.zcode-plugin/plugin.json',
+    '.qoder-plugin/plugin.json',
+    'openclaw.plugin.json',
+  ];
   for (const relative of ['../../..', '../../../..']) {
-    try {
-      const manifest = JSON.parse(readFileSync(join(startDir, relative, 'package.json'), 'utf8'));
-      if (manifest.name === '@validflow/ccneed-cli') return normalizeStable(manifest.version);
-    } catch { /* try next candidate */ }
+    for (const file of manifestPaths) {
+      try {
+        const manifest = JSON.parse(readFileSync(join(startDir, relative, file), 'utf8'));
+        if (manifest.name === '@validflow/ccneed-cli' || manifest.name === 'ccneed' || manifest.id === 'ccneed') {
+          const parsed = normalizeStable(manifest.version);
+          if (parsed) return parsed;
+        }
+      } catch { /* try next candidate */ }
+    }
   }
   return '';
 }
