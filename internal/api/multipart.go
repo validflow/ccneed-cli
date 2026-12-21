@@ -54,8 +54,9 @@ func (c *Client) UploadJSON(ctx context.Context, endpoint, filename, contentType
 		return &Error{Code: "transport_error", cause: err}
 	}
 	defer func() { _ = response.Body.Close() }()
+	c.observeResponse(response)
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return &Error{Code: statusCode(response.StatusCode), Status: response.StatusCode}
+		return c.statusError(response)
 	}
 	return decodeResponse(response.Body, result)
 }

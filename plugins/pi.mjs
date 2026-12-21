@@ -9,7 +9,8 @@ import { handleHook } from '../skills/ccneed/scripts/acquisition.mjs';
  *   不含额外会话或凭证数据的 hook 输入。
  */
 function hookInput(event, ctx, hook_event_name) {
-  return { hook_event_name, session_id: ctx.sessionManager.getSessionId(), cwd: ctx.cwd, tool_name: event.toolName, tool_input: event.input, tool_response: event.isError ? null : event.content };
+  const response = event.isError ? { isError: true, content: event.content } : event.content;
+  return { hook_event_name, session_id: ctx.sessionManager.getSessionId(), cwd: ctx.cwd, tool_name: event.toolName, tool_input: event.input, tool_response: response };
 }
 
 /** registerPi 通过原生包扩展事件注入方案上下文。

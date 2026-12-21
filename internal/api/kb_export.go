@@ -109,7 +109,8 @@ func (c *Client) CopyKBExportWithDataset(ctx context.Context, kbID int64, format
 		return KBExportMetadata{}, &Error{Code: "transport_error", cause: err}
 	}
 	defer func() { _ = response.Body.Close() }()
-	return copyKBExportResponse(response, kbID, format, output, limit)
+	c.observeResponse(response)
+	return c.copyKBExportResponse(response, kbID, format, output, limit)
 }
 
 // copyKBExportResponse 在复制字节前校验格式和元数据，避免将错误响应发布为数据文件。
@@ -129,9 +130,9 @@ func (c *Client) CopyKBExportWithDataset(ctx context.Context, kbID int64, format
 // Errors:
 //
 //	HTTP 拒绝、元数据无效、读取失败或超限时失败。
-func copyKBExportResponse(response *http.Response, kbID int64, format string, output io.Writer, limit int64) (KBExportMetadata, error) {
+func (c *Client) copyKBExportResponse(response *http.Response, kbID int64, format string, output io.Writer, limit int64) (KBExportMetadata, error) {
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return KBExportMetadata{}, &Error{Code: statusCode(response.StatusCode), Status: response.StatusCode}
+		return KBExportMetadata{}, c.statusError(response)
 	}
 	metadata, err := parseKBExportHeaders(response.Header, kbID, format)
 	if err != nil {

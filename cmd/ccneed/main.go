@@ -14,6 +14,8 @@ import (
 	"github.com/validflow/ccneed-cli/internal/version"
 )
 
+const productionOrigin = "https://ccneed.ai"
+
 var buildVersion = "dev"
 var buildCommit = "unknown"
 var buildPackage = ""
@@ -31,15 +33,21 @@ func run() int {
 	defer stop()
 	options := cli.Options{Version: version.Info{Version: buildVersion, Commit: buildCommit}, Stdout: os.Stdout, Stderr: os.Stderr}
 	options.Credentials = credential.New(credential.NewSystem(), time.Now)
-	if directory, err := os.UserCacheDir(); err == nil {
-		var source update.Source = update.NewGitHubSource(nil)
-		cacheName := "update-github.json"
-		if buildPackage != "" {
-			source = update.NewNPMSource(buildPackage, nil)
-			cacheName = "update-npm.json"
+	if os.Getenv("CCNEED_NO_UPDATE_CHECK") == "" {
+		if directory, err := os.UserCacheDir(); err == nil {
+			var fallback update.Source = update.NewGitHubSource(nil)
+			if buildPackage != "" {
+				fallback = update.NewNPMSource(buildPackage, nil)
+			}
+			source := update.NewFallbackSource(update.NewClubSource(nil), fallback)
+			checker := update.New(source, update.NewFileCache(filepath.Join(directory, "ccneed", "update-state.json")), time.Now)
+			options.CheckUpdate = checker.Check
+			options.OnRelease = func(origin, latest, minimum string) {
+				if origin == productionOrigin {
+					checker.RecordRelease(buildVersion, latest, minimum)
+				}
+			}
 		}
-		checker := update.New(source, update.NewFileCache(filepath.Join(directory, "ccneed", cacheName)), time.Now)
-		options.CheckUpdate = checker.Check
 	}
 	return cli.Run(ctx, os.Args[1:], options)
 }

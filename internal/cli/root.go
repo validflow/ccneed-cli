@@ -19,6 +19,7 @@ type Options struct {
 	Stdout      io.Writer
 	Stderr      io.Writer
 	CheckUpdate func(context.Context, string) string
+	OnRelease   func(origin, latest, minimum string)
 	Connect     func(context.Context, string) (*api.Client, error)
 	Credentials *credential.Vault
 }
@@ -38,7 +39,12 @@ func New(options Options) *cobra.Command {
 	command.SetErr(options.Stderr)
 	noUpdateCheck := false
 	command.PersistentFlags().BoolVar(&noUpdateCheck, "no-update-check", false, "Disable update checks and reminders for this invocation")
-	connection := &connectionConfig{origin: "https://ccneed.ai", connect: options.Connect}
+	connection := &connectionConfig{
+		origin:        "https://ccneed.ai",
+		clientVersion: options.Version.Version,
+		onRelease:     options.OnRelease,
+		connect:       options.Connect,
+	}
 	if connection.connect == nil && options.Credentials != nil {
 		connection.connect = func(ctx context.Context, origin string) (*api.Client, error) {
 			return connection.vault(options.Credentials).Connect(ctx, origin)
@@ -67,7 +73,7 @@ func New(options Options) *cobra.Command {
 		}
 		latest := options.CheckUpdate(cmd.Context(), options.Version.Version)
 		if version.NewerStable(latest, options.Version.Version) {
-			_, _ = fmt.Fprintf(command.ErrOrStderr(), "CCNeed CLI %s is available. See https://github.com/validflow/ccneed-cli for the official update instructions.\n", latest)
+			_, _ = fmt.Fprintf(command.ErrOrStderr(), "CCNeed CLI %s is available (current %s). Run `ccneed update --agent <host>` to upgrade.\n", latest, options.Version.Version)
 		}
 	}
 	return command

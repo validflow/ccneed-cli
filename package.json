@@ -1,6 +1,7 @@
 {
   "name": "@validflow/ccneed-cli",
   "version": "0.1.25",
+  "min_cli_version": "0.1.24",
   "private": false,
   "description": "CCNeed cloud agent command-line integration",
   "license": "MIT",
@@ -53,6 +54,7 @@
     "scripts/npm/plugin.mjs",
     "scripts/npm/additional-plugins.mjs",
     "scripts/npm/install-errors.mjs",
+    "scripts/npm/update.mjs",
     "plugins/",
     "openclaw.plugin.json",
     "marketplace.json",

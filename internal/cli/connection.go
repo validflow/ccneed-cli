@@ -12,6 +12,8 @@ import (
 type connectionConfig struct {
 	origin            string
 	allowInsecureHTTP bool
+	clientVersion     string
+	onRelease         func(origin, latest, minimum string)
 	connect           func(context.Context, string) (*api.Client, error)
 }
 
@@ -83,5 +85,6 @@ func (c *connectionConfig) client(ctx context.Context) (*api.Client, error) {
 	if client.Origin() != origin.String() {
 		return nil, &api.Error{Code: "origin_mismatch"}
 	}
+	client.WithClientVersion(c.clientVersion).WithReleaseObserver(c.onRelease)
 	return client, nil
 }
