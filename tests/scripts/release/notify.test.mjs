@@ -43,3 +43,12 @@ test('rejects release identity drift', () => {
   assert.throws(() => releaseNotification(manifest, { ...env, RELEASE_TAG: 'v0.1.1' }), /differs/);
   assert.throws(() => releaseNotification(manifest, { ...env, GITHUB_REPOSITORY: 'other/repo' }), /identity/);
 });
+
+test('passes optional validated min_cli_version in release payload', () => {
+  assert.equal(releaseNotification(manifest, env).payload.min_cli_version, '');
+  assert.equal(releaseNotification({ ...manifest, min_cli_version: '0.1.1' }, env).payload.min_cli_version, '0.1.1');
+  assert.equal(releaseNotification({ ...manifest, min_cli_version: '0.1.2' }, env).payload.min_cli_version, '0.1.2');
+  assert.throws(() => releaseNotification({ ...manifest, min_cli_version: '0.1.3' }, env), /cannot exceed/);
+  assert.throws(() => releaseNotification({ ...manifest, min_cli_version: '0.1.1-rc.1' }, env), /stable release/);
+  assert.throws(() => releaseNotification({ ...manifest, min_cli_version: '0.0.0' }, env), /stable release/);
+});

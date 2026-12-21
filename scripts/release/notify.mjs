@@ -1,6 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { validateManifest } from './version.mjs';
+import { compareVersions, parseVersion, validateManifest } from './version.mjs';
+
+/** releaseMinVersion 校验 package.json 可选的 min_cli_version 字段。
+ * Args:
+ *   manifest: 当前 main 的 npm 包说明书。
+ *   releaseVersion: 已核验的本次稳定发行版本号。
+ * Returns:
+ *   规范化的最低兼容稳定版本号，未配置时返回空字符串。
+ * Errors:
+ *   非字符串、非稳定 SemVer、占位版本或高于本次版本时返回异常。
+ */
+function releaseMinVersion(manifest, releaseVersion) {
+  const raw = manifest?.min_cli_version;
+  if (raw === undefined || raw === null || raw === '') return '';
+  if (typeof raw !== 'string') throw new Error('Invalid min_cli_version');
+  const parsed = parseVersion(raw);
+  if (parsed.rc !== null || raw === '0.0.0') throw new Error('min_cli_version must be a stable release version');
+  if (compareVersions(raw, releaseVersion) > 0) throw new Error('min_cli_version cannot exceed package version');
+  return raw;
+}
 
 /** releaseNotification 构造稳定版发行回执，不把 webhook 凭证写入负载。
  * Args:
@@ -17,12 +36,14 @@ export function releaseNotification(manifest, env) {
   if (env.GITHUB_REPOSITORY !== 'validflow/ccneed-cli' || !/^[a-f0-9]{40}$/.test(env.GITHUB_SHA ?? '') || !/^[1-9][0-9]*$/.test(env.GITHUB_RUN_ID ?? '')) {
     throw new Error('Invalid GitHub release identity');
   }
+  const minVersion = releaseMinVersion(manifest, identity.version);
   return {
     key: `ccneed-cli:${identity.tag}`,
     payload: {
       event: 'ccneed-cli.release.verified',
       repository: env.GITHUB_REPOSITORY,
       version: identity.version,
+      min_cli_version: minVersion,
       tag: identity.tag,
       channel: identity.channel,
       commit: env.GITHUB_SHA,
