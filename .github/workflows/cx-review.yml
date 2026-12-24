@@ -1,4 +1,4 @@
-# CX Review uses the same four-pass review contract as usight_agent.
+# CX Review uses the same four-pass review contract as ccneed-harness.
 name: CX Review
 
 on:
