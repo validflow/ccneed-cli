@@ -76,7 +76,7 @@ func taskArgs(command string) []string {
 
 func TestTasksGetUsesOwnedPublicSnapshot(t *testing.T) {
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		want := "/api/v1/usight-agent/threads/" + taskThread + "/turns/" + taskTurn
+		want := "/api/v1/ccneed/threads/" + taskThread + "/turns/" + taskTurn
 		if r.Method != "GET" || r.URL.Path != want || r.Header.Get("Authorization") != "Bearer test-only-value" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL)
 		}

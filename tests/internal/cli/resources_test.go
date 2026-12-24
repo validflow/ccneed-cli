@@ -11,7 +11,7 @@ import (
 
 func TestKBListDisplaysSelectionAndCollectionStatus(t *testing.T) {
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/usight-agent/kbs" || r.Method != "GET" {
+		if r.URL.Path != "/api/v1/ccneed/kbs" || r.Method != "GET" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
 		_, _ = fmt.Fprint(w, `[{"id":7,"name":"社媒","can_select":false,"active_run_status":"running","post_count":10,"disabled_reason":"collecting","internal":"private-value"}]`)
@@ -23,7 +23,7 @@ func TestKBListDisplaysSelectionAndCollectionStatus(t *testing.T) {
 
 func TestKBStatsDisplaysOnlyAggregatesAndWebsiteEntry(t *testing.T) {
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/usight-agent/kbs/7/stats" || r.Method != "GET" {
+		if r.URL.Path != "/api/v1/ccneed/kbs/7/stats" || r.Method != "GET" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
 		_, _ = fmt.Fprint(w, `{"kb_id":7,"available_post_count":4,"platforms":[{"label":"xhs","count":3}],"sentiments":[{"label":"POSITIVE","count":2}],"top_topics":[{"label":"PRODUCT_FUNCTION","count":2}],"private_post_body":"never expose"}`)
@@ -52,7 +52,7 @@ func TestKBHelpShowsCollectionCommands(t *testing.T) {
 
 func TestFilesListReturnsExistingFileIDsForBinding(t *testing.T) {
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/usight-agent/library/files" || r.Method != "GET" || r.URL.Query().Get("limit") != "20" {
+		if r.URL.Path != "/api/v1/ccneed/library/files" || r.Method != "GET" || r.URL.Query().Get("limit") != "20" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
 		_, _ = fmt.Fprintf(w, `[{"library_file_id":%q,"display_name":"posts.csv","size_bytes":12,"status":"ready","object_key":"private-object"}]`, taskTurn)
@@ -64,7 +64,7 @@ func TestFilesListReturnsExistingFileIDsForBinding(t *testing.T) {
 
 func TestThreadsResourcesReadsServerWindowAndRevision(t *testing.T) {
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "GET" || r.URL.Path != "/api/v1/usight-agent/threads/"+taskThread+"/resources" {
+		if r.Method != "GET" || r.URL.Path != "/api/v1/ccneed/threads/"+taskThread+"/resources" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
 		_, _ = fmt.Fprintf(w, `{"thread_id":%q,"kb_ids":[7],"library_file_ids":[],"metadata_version":"3","resource_window_state":"report_window"}`, taskThread)
@@ -76,7 +76,7 @@ func TestThreadsResourcesReadsServerWindowAndRevision(t *testing.T) {
 
 func TestThreadsAppendUsesExactRevisionAndOnlyAdds(t *testing.T) {
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" || r.URL.Path != "/api/v1/usight-agent/threads/"+taskThread+"/resources/append" {
+		if r.Method != "POST" || r.URL.Path != "/api/v1/ccneed/threads/"+taskThread+"/resources/append" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
 		checkAppendBody(t, r)
@@ -105,7 +105,7 @@ func checkAppendBody(t *testing.T, r *http.Request) {
 
 func TestArtifactsListContainsOnlyPublicFindingsAndReports(t *testing.T) {
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "GET" || r.URL.Path != "/api/v1/usight-agent/threads/"+taskThread+"/artifacts" {
+		if r.Method != "GET" || r.URL.Path != "/api/v1/ccneed/threads/"+taskThread+"/artifacts" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
 		_, _ = fmt.Fprintf(w, `{"thread_id":%q,"artifacts":[{"artifact_id":%q,"name":"报告.pdf","artifact_type":"report","size_bytes":12,"content_type":"application/pdf","locator":"private-locator"}],"has_more":false}`, taskThread, taskTurn)

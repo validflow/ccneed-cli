@@ -129,7 +129,7 @@ func (c *Client) GetPage(ctx context.Context, threadID, turnID string, options P
 		query.Set("after_seq", strconv.FormatInt(options.AfterSeq, 10))
 	}
 	var result Detail
-	endpoint := "/api/v1/usight-agent/threads/" + threadID + "/turns/" + turnID
+	endpoint := "/api/v1/ccneed/threads/" + threadID + "/turns/" + turnID
 	if err := c.api.DoJSON(ctx, http.MethodGet, endpoint, query, nil, &result); err != nil {
 		return Detail{}, err
 	}

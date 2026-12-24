@@ -20,7 +20,7 @@ func TestClientJSONRequest(t *testing.T) {
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/usight-agent/threads" || r.URL.Query().Get("view") != "active" {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/ccneed/threads" || r.URL.Query().Get("view") != "active" {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL)
 		}
 		if r.Header.Get("Authorization") != "Bearer test-only-value" || r.Header.Get("Content-Type") != "application/json" {
@@ -38,7 +38,7 @@ func TestClientJSONRequest(t *testing.T) {
 	var result struct {
 		ThreadID string `json:"thread_id"`
 	}
-	err = client.DoJSON(context.Background(), http.MethodPost, "/api/v1/usight-agent/threads", url.Values{"view": {"active"}}, map[string]string{"title": "Example"}, &result)
+	err = client.DoJSON(context.Background(), http.MethodPost, "/api/v1/ccneed/threads", url.Values{"view": {"active"}}, map[string]string{"title": "Example"}, &result)
 	if err != nil || result.ThreadID != "thread-one" || calls.Load() != 1 {
 		t.Fatalf("result=%+v error=%v calls=%d", result, err, calls.Load())
 	}

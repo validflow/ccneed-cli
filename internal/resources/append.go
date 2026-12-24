@@ -49,7 +49,7 @@ func (c *Client) GetBindings(ctx context.Context, threadID string) (Bindings, er
 		return Bindings{}, &api.Error{Code: "invalid_input"}
 	}
 	var result Bindings
-	endpoint := "/api/v1/usight-agent/threads/" + threadID + "/resources"
+	endpoint := "/api/v1/ccneed/threads/" + threadID + "/resources"
 	if err := c.api.DoJSON(ctx, http.MethodGet, endpoint, nil, nil, &result); err != nil {
 		return Bindings{}, err
 	}
@@ -91,7 +91,7 @@ func (c *Client) Append(ctx context.Context, threadID string, selection Selectio
 		Version string   `json:"expected_metadata_version"`
 	}{selection.KBIDs, selection.FileIDs, version}
 	var result Appended
-	endpoint := "/api/v1/usight-agent/threads/" + threadID + "/resources/append"
+	endpoint := "/api/v1/ccneed/threads/" + threadID + "/resources/append"
 	if err := c.api.DoJSON(ctx, http.MethodPost, endpoint, nil, body, &result); err != nil {
 		return Appended{}, writeFailure(err)
 	}

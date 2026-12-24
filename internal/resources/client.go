@@ -38,7 +38,7 @@ func New(client *api.Client) *Client { return &Client{api: client} }
 //	鉴权、传输或摘要身份无效时失败关闭。
 func (c *Client) KnowledgeBases(ctx context.Context) (KnowledgeListing, error) {
 	rows := []KnowledgeBase{}
-	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/usight-agent/kbs", nil, nil, &rows); err != nil {
+	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/ccneed/kbs", nil, nil, &rows); err != nil {
 		return KnowledgeListing{}, err
 	}
 	for _, row := range rows {
@@ -148,7 +148,7 @@ func (c *Client) KnowledgeBaseStatistics(ctx context.Context, id int64) (Knowled
 		return KnowledgeBaseStats{}, &api.Error{Code: "invalid_input"}
 	}
 	var stats KnowledgeBaseStats
-	path := "/api/v1/usight-agent/kbs/" + strconv.FormatInt(id, 10) + "/stats"
+	path := "/api/v1/ccneed/kbs/" + strconv.FormatInt(id, 10) + "/stats"
 	if err := c.api.DoJSON(ctx, http.MethodGet, path, nil, nil, &stats); err != nil {
 		return KnowledgeBaseStats{}, err
 	}
@@ -197,7 +197,7 @@ func (c *Client) Files(ctx context.Context, limit int) (FileListing, error) {
 		return FileListing{}, err
 	}
 	rows := []UserFile{}
-	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/usight-agent/library/files", url.Values{"limit": {strconv.Itoa(limit)}}, nil, &rows); err != nil {
+	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/ccneed/library/files", url.Values{"limit": {strconv.Itoa(limit)}}, nil, &rows); err != nil {
 		return FileListing{}, err
 	}
 	if len(rows) > limit {

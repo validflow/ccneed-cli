@@ -18,7 +18,7 @@ func TestKBPlanSubmitsWithoutStarting(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" || r.URL.Path != "/api/v1/usight-agent/kbs/plan" {
+		if r.Method != "POST" || r.URL.Path != "/api/v1/ccneed/kbs/plan" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
 		var body map[string]any
@@ -38,7 +38,7 @@ func TestKBPlanSubmitsWithoutStarting(t *testing.T) {
 func TestKBStartUsesOnlyPreparedTokenAndRequestID(t *testing.T) {
 	filename, token := preparedPlanFile(t)
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" || r.URL.Path != "/api/v1/usight-agent/kbs/start" {
+		if r.Method != "POST" || r.URL.Path != "/api/v1/ccneed/kbs/start" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
 		var body map[string]any
@@ -91,7 +91,7 @@ func TestKBPlanReturnsValidationErrors(t *testing.T) {
 func TestKBExportDoesNotOverwrite(t *testing.T) {
 	filename := filepath.Join(t.TempDir(), "data.json")
 	handler := func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "GET" || r.URL.Path != "/api/v1/usight-agent/kbs/7/export" || r.URL.Query().Get("format") != "json" {
+		if r.Method != "GET" || r.URL.Path != "/api/v1/ccneed/kbs/7/export" || r.URL.Query().Get("format") != "json" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
 		w.Header().Set("Content-Type", "application/json")

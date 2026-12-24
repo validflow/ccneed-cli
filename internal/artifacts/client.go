@@ -49,7 +49,7 @@ func (c *Client) List(ctx context.Context, threadID string) (Listing, error) {
 		return Listing{}, &api.Error{Code: "invalid_input"}
 	}
 	var result Listing
-	endpoint := "/api/v1/usight-agent/threads/" + threadID + "/artifacts"
+	endpoint := "/api/v1/ccneed/threads/" + threadID + "/artifacts"
 	if err := c.api.DoJSON(ctx, http.MethodGet, endpoint, nil, nil, &result); err != nil {
 		return Listing{}, err
 	}

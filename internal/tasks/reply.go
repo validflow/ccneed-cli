@@ -106,7 +106,7 @@ func (c *Client) Reply(ctx context.Context, threadID, turnID, actionID string, a
 		Status        string `json:"status"`
 		NextTurnIndex int    `json:"next_turn_idx"`
 	}
-	err := c.api.DoJSON(ctx, http.MethodPost, "/api/v1/usight-agent/threads/"+threadID+"/resume", nil, request, &response)
+	err := c.api.DoJSON(ctx, http.MethodPost, "/api/v1/ccneed/threads/"+threadID+"/resume", nil, request, &response)
 	if err != nil {
 		return ReplyResult{}, writeFailure(err)
 	}

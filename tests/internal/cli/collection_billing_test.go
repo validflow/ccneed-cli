@@ -14,10 +14,10 @@ func TestAccountAndRunReadOnlyFacts(t *testing.T) {
 		args               []string
 	}{
 		{"/api/v1/payment/credits", `{"left_credits":-3}`, `"left_credits":-3`, []string{"account", "credits"}},
-		{"/api/v1/usight-agent/account", `{"credits":{"left_credits":-3,"subscription_credits":0,"subscription_credit_status":"available","asset_id":"private"},"subscriptions":[{"plan_name":"Plus","id":"private"}]}`, `"subscription_credits":0`, []string{"account", "overview"}},
+		{"/api/v1/ccneed/account", `{"credits":{"left_credits":-3,"subscription_credits":0,"subscription_credit_status":"available","asset_id":"private"},"subscriptions":[{"plan_name":"Plus","id":"private"}]}`, `"subscription_credits":0`, []string{"account", "overview"}},
 		{"/api/v1/insightflow/available-platforms", `{"platforms":["youtube"],"collection_capabilities":{"youtube":{"name":"YouTube","min_quota":60,"allowed_media":["image_text","video","all"],"allowed_content_scopes":["post"],"allowed_sorts":["newest"]}}}`, `"min_quota":60`, []string{"kb", "platforms"}},
-		{"/api/v1/usight-agent/kbs/7/runs/9", `{"kb_id":7,"task_run":{"id":9,"status":"success","actual_count":113,"target_count":100,"settlement":{"status":"settled","actual_total":113,"deducted_credits":100,"refund_amount":0,"final_payment":113,"supplement_amount":13,"raw":"private"}}}`, `"supplement_amount":13`, []string{"kb", "status", "--kb-id", "7", "--task-run-id", "9"}},
-		{"/api/v1/usight-agent/kbs/7/runs/9", `{"kb_id":7,"task_run":{"id":9,"status":"collecting","settlement":{"status":"pending","deducted_credits":30}}}`, `"status":"pending"`, []string{"kb", "status", "--kb-id", "7", "--task-run-id", "9"}},
+		{"/api/v1/ccneed/kbs/7/runs/9", `{"kb_id":7,"task_run":{"id":9,"status":"success","actual_count":113,"target_count":100,"settlement":{"status":"settled","actual_total":113,"deducted_credits":100,"refund_amount":0,"final_payment":113,"supplement_amount":13,"raw":"private"}}}`, `"supplement_amount":13`, []string{"kb", "status", "--kb-id", "7", "--task-run-id", "9"}},
+		{"/api/v1/ccneed/kbs/7/runs/9", `{"kb_id":7,"task_run":{"id":9,"status":"collecting","settlement":{"status":"pending","deducted_credits":30}}}`, `"status":"pending"`, []string{"kb", "status", "--kb-id", "7", "--task-run-id", "9"}},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			code, out := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
