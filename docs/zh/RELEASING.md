@@ -8,12 +8,12 @@ CLI、npm 包和配套 Skill 使用同一个版本。维护者决定何时发行
 
 ## 当前状态与发布前检查
 
-首个正式版 `0.1.0` 已发布，`0.1.1` 已修复首次发行流程；npm 包、MIT 许可和公开仓库均已就位。不要再执行首包手工引导流程。后续发布使用现有 [Release 工作流](../../.github/workflows/release.yml)；仓库变量 `CCNEED_RELEASE_ENABLED` 必须保持 `true`。npm Trusted Publisher 应绑定 `validflow/ccneed-cli`、`release.yml` 和 `npm-release` 环境，并允许 `npm publish` 与 `npm dist-tag`；下一版首次全自动发布时仍需核对 OIDC 是否生效。工作流使用 Node 24 和固定版本的 npm，在 GitHub-hosted runner 上发布，不放长期 npm token。
+正式发行流程已通过 [Release 工作流](../../.github/workflows/release.yml) 全自动运行；仓库变量 `CCNEED_RELEASE_ENABLED` 必须保持 `true`。npm Trusted Publisher 绑定 `validflow/ccneed-cli`、`release.yml` 和 `npm-release` 环境，并允许 `npm publish` 与 `npm dist-tag`。工作流使用 Node 24 和固定版本的 npm，在 GitHub-hosted runner 上通过 OIDC 发布，不放长期 npm token。
 
 发布前确认：
 
-1. 本次 PR 的必需 `quality` 检查通过；CX Review 当前暂停，不作为合并或发行门禁。维护者核对版本变更、变更记录和风险。
-2. `package.json`、`package-lock.json` 根版本与 `../en/CHANGELOG.md` 一致；Skill、安装入口和对应平台产物随同一版本发布。
+1. 本次 PR 的必需 `quality` 检查通过；CX Review 按需通过 `CCNEED_CX_REVIEW_ENABLED=true` 启用。维护者核对版本变更、变更记录和风险。
+2. `package.json`、`package-lock.json`（根与 `packages[""]`）、全部 11 份原生插件及 marketplace JSON 清单，以及 `../en/CHANGELOG.md` 和 `CHANGELOG.md` 均包含一致的新版本；Skill、安装入口和对应平台产物随同一版本发布。
 3. 获授权的开发者使用 staging 测试账号完成真实联调。若 Club 正式服务尚未提供对应接口，在发行说明中明确限制；CLI 发行本身不会部署 Club，普通用户默认仍连接 `https://ccneed.ai`。
 4. `npm-release` 环境仅允许 `main`，不配置每次发行都需要手工批准的 reviewer。保持仓库公开，发行二进制才能被安装器下载。
 
@@ -23,8 +23,9 @@ CLI、npm 包和配套 Skill 使用同一个版本。维护者决定何时发行
 
 ```bash
 # 示例版本；发行时替换为本次选定的版本
-npm version 0.1.4 --no-git-tag-version --ignore-scripts
-# 同步 docs/en/CHANGELOG.md 和 docs/zh/CHANGELOG.md 后检查
+npm version 0.1.26 --no-git-tag-version --ignore-scripts
+# 同步全部 11 份插件/marketplace JSON 清单，以及 docs/en/CHANGELOG.md 和 docs/zh/CHANGELOG.md 后检查
+node scripts/release/preflight.mjs --check-only
 npm test
 bash scripts/check.sh
 ```
@@ -35,7 +36,7 @@ bash scripts/check.sh
 
 普通功能 PR 可以积累一批，不触发发行。需要试装才先发 `X.Y.Z-rc.1`，修复后递增 RC 序号；验收完成再发 `X.Y.Z` 正式版。RC 不是必经步骤。仅改 `package.json` 而遗漏锁文件会被发行预检拒绝；`package.json.version` 不变的普通合并不会重打已有 tag，也不会重发 npm。合并时不自动计算版本号，也不按周定时强制发布。
 
-产物支持 Linux、macOS、Windows 的 amd64/arm64。每个平台提供独立可执行文件，npm 安装器按自身精确版本下载，校验 SHA-256 后才安装；不要求用户安装 Go，也不解压不可信归档。npm 包含同一源码版本的完整 Skill、hooks、原生插件 manifest/marketplace 和安装器；发行阶段拒绝插件错版或缺少入口。统一入口全局安装精确版本 CLI，逐宿主协调原生插件注册并核实版本；Skill 摘要校验仍覆盖完整技能。准备发版时同步四个插件 manifest 与 marketplace 的版本；原生缓存更新后需重新加载并信任 hooks，真实宿主加载仍需验收。
+产物支持 Linux、macOS、Windows 的 amd64/arm64。每个平台提供独立可执行文件，npm 安装器按自身精确版本下载，校验 SHA-256 后才安装；不要求用户安装 Go，也不解压不可信归档。npm 包含同一源码版本的完整 Skill、hooks、原生插件 manifest/marketplace 和安装器；预检与发行阶段拒绝插件错版、缺少入口或缺少中英文更新记录。统一入口全局安装精确版本 CLI，逐宿主协调原生插件注册并核实版本；Skill 摘要校验仍覆盖完整技能。准备发版时须同步全部 11 份原生插件与 marketplace JSON 清单的版本；原生缓存更新后需重新加载并信任 hooks，真实宿主加载仍需验收。
 
 ## 失败与重试
 
@@ -49,7 +50,7 @@ bash scripts/check.sh
 - 发行脚本使用新建草稿响应中的 Release ID 上传资产并公开草稿，不假定草稿可被立即按 tag 或列表再次查到。重试复用草稿时仍核对 tag、目标提交与每项资产的 SHA-256 摘要；任何不一致都停止，不覆盖旧产物。
 - GitHub 已公开、npm 未完成：npm 安装渠道不会因 GitHub tag 单独提醒更新。修复权限/网络后恢复该发行，不向用户宣告成功。
 
-发布成功以 GitHub 产物、npm 版本内容及目标通道均校验通过为准。更新检查按 npm 稳定 latest，缓存 24 小时、请求最多 2 秒，失败不阻塞命令且提示不写 stdout。提醒不会静默升级；用户同意后运行统一安装入口，CLI 与已接入宿主的 Skill 同包换版。旧 Skill 修改会阻止统一升级，客户端需重载，手工复制或界面上传不在联动范围；完整规则见 [安装指南](INSTALL.md)。此机制的源码测试通过不代表 npm 已发行。
+发布成功以 GitHub 产物、npm 版本内容及目标通道均校验通过为准。更新检查优先查询 `/api/v1/client/cli-release`（并保留 npm 稳定 `latest` 兜底），缓存 24 小时、请求最多 2 秒，失败不阻塞命令且提示不写 stdout；服务端可通过 HTTP `426 upgrade_required` 要求升级到最低支持版本。用户可通过 `ccneed update --check`、`ccneed update --agent <host>`、`ccneed update --skip <version>` 及按需开启的 `ccneed update --auto-update on|off` 管理更新，由统一安装器同步更新 CLI 与已接入宿主插件。旧 Skill 修改会阻止统一升级，客户端需重载，手工复制或界面上传不在联动范围；完整规则见 [安装指南](INSTALL.md)。
 
 ## 正式版群通知
 

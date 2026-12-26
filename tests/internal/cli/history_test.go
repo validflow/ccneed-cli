@@ -13,7 +13,7 @@ import (
 
 func TestTasksListRecoversOriginalTurnWithStableCursor(t *testing.T) {
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "GET" || r.URL.Path != "/api/v1/usight-agent/threads/"+taskThread+"/turns" || r.URL.Query().Get("client_request_id") != submitRequest || r.URL.Query().Get("before_turn_index") != "4" {
+		if r.Method != "GET" || r.URL.Path != "/api/v1/ccneed/threads/"+taskThread+"/turns" || r.URL.Query().Get("client_request_id") != submitRequest || r.URL.Query().Get("before_turn_index") != "4" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL)
 		}
 		_, _ = fmt.Fprintf(w, `{"thread_id":%q,"turns":[{"turn_id":%q,"conversation_turn_idx":3,"client_request_id":%q,"cloud_status":"completed","execution_id":"private-loop"}],"next_before_turn_index":3}`, taskThread, taskTurn, submitRequest)

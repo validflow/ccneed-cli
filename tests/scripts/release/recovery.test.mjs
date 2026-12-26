@@ -142,6 +142,39 @@ test('new draft publishes from the create response even when both lookups remain
   assert.equal(release.draft, false);
 });
 
+test('new GitHub release body contains only the target version changelog section', async () => {
+  const id = { version: '0.1.26', tag: 'v0.1.26', channel: 'latest' };
+  const release = { id: 99, tag_name: id.tag, target_commitish: sha, prerelease: false, draft: true, assets: [] };
+  const b = boundary(release);
+  const changelogPath = join(b.out, 'CHANGELOG.md');
+  writeFileSync(changelogPath, '# Changelog\n\n## 0.1.26\n\n- Cutover and update flow.\n\n## 0.1.25\n\n- Historical release note.\n');
+  let postedBody = '';
+  const api = async (method, path, body) => {
+    if (path.includes('/git/ref/')) return { status: 200, body: { object: { type: 'commit', sha } } };
+    if (path === '/releases/tags/' + id.tag) return { status: 404, body: null };
+    if (path.startsWith('/releases?')) return { status: 200, body: [] };
+    if (method === 'POST' && path === '/releases') {
+      postedBody = body.body;
+      return { status: 201, body: structuredClone(release) };
+    }
+    if (method === 'PATCH' && path === '/releases/99') {
+      release.draft = body.draft;
+      return { status: 200, body: structuredClone(release) };
+    }
+    throw new Error('Unexpected API request: ' + method + ' ' + path);
+  };
+  const upload = async (_id, name, file) => {
+    const asset = { id: 8, name, state: 'uploaded', size: statSync(file).size, digest: 'sha256:' + sha256(file) };
+    release.assets.push(asset);
+    return asset;
+  };
+
+  await publishGitHub(id, sha, b.out, ['binary'], { api, upload, changelogPath });
+
+  assert.equal(postedBody, '## 0.1.26\n\n- Cutover and update flow.\n');
+  assert.doesNotMatch(postedBody, /0\.1\.25|Historical release note/);
+});
+
 test('an existing draft from another commit cannot be reused after a tag is recreated', async () => {
   const release = { id: 42, tag_name: identity.tag, target_commitish: 'b'.repeat(40), prerelease: false, draft: true, assets: [] };
   const b = boundary(release);

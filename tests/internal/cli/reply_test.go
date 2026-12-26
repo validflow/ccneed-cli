@@ -19,7 +19,7 @@ func TestTasksReplySendsStructuredAnswerForSameTurn(t *testing.T) {
 	var calls atomic.Int32
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		if r.Method != "POST" || r.URL.Path != "/api/v1/usight-agent/threads/"+taskThread+"/resume" {
+		if r.Method != "POST" || r.URL.Path != "/api/v1/ccneed/threads/"+taskThread+"/resume" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
 		checkReplyBody(t, r)

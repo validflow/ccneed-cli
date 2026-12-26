@@ -18,7 +18,7 @@ func TestArtifactDownloadUsesExplicitPathAndIgnoresRemoteFilename(t *testing.T) 
 	directory := t.TempDir()
 	target := filepath.Join(directory, "report.pdf")
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		want := "/api/v1/usight-agent/threads/" + taskThread + "/workdir/artifacts/" + taskTurn + "/content"
+		want := "/api/v1/ccneed/threads/" + taskThread + "/workdir/artifacts/" + taskTurn + "/content"
 		if r.Method != "GET" || r.URL.Path != want {
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}

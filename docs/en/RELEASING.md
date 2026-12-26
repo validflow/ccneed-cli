@@ -8,12 +8,12 @@ Only a version-change PR Squash-merged into `main` initiates the automated relea
 
 ## Current state and prerequisites
 
-The initial stable `0.1.0` and subsequent releases have shipped. Do not repeat the first-package manual bootstrap. Use the existing [Release workflow](../../.github/workflows/release.yml) and keep repository variable `CCNEED_RELEASE_ENABLED=true`. npm Trusted Publisher must match `validflow/ccneed-cli`, workflow filename `release.yml`, and environment `npm-release`, with `npm publish` and `npm dist-tag` allowed. Verify OIDC on each automated release; no long-lived npm token belongs in the repository or workflow logs.
+Automated OIDC releases run through [Release workflow](../../.github/workflows/release.yml) with repository variable `CCNEED_RELEASE_ENABLED=true`. npm Trusted Publisher must match `validflow/ccneed-cli`, workflow filename `release.yml`, and environment `npm-release`, with `npm publish` and `npm dist-tag` allowed. No long-lived npm token belongs in the repository or workflow logs.
 
 Before release, confirm:
 
-1. Required `quality` is green; automated CX Review is currently paused. Maintainers review the version change, changelog, and risk.
-2. `package.json`, root `package-lock.json` package/version, and `docs/en/CHANGELOG.md` agree. Skill and platform assets ship at that same version.
+1. Required `quality` is green; automated CX Review is opt-in via `CCNEED_CX_REVIEW_ENABLED=true`. Maintainers review the version change, changelog, and risk.
+2. `package.json`, `package-lock.json` (root and `packages[""]`), all 11 native plugin/marketplace JSON manifests, and both `docs/en/CHANGELOG.md` and `docs/zh/CHANGELOG.md` contain the exact matching version. Skill and platform assets ship at that same version.
 3. Authorized developers have run real staging integration using a staging account. If Club production lacks a related API, say so in the release notes; publishing the CLI does not deploy Club. Users still connect to `https://ccneed.ai` by default.
 4. The `npm-release` environment allows only `main` and does not require a manual reviewer for every release. Keep the repository public so users can download binary assets.
 
@@ -22,8 +22,9 @@ Before release, confirm:
 Create a release branch from current `main`; replace the example with the maintainer-selected **new** version. Never edit `main` directly or tag manually:
 
 ```bash
-npm version 0.1.4 --no-git-tag-version --ignore-scripts
-# Update docs/en/CHANGELOG.md and docs/zh/CHANGELOG.md, then check:
+npm version 0.1.26 --no-git-tag-version --ignore-scripts
+# Sync all 11 plugin/marketplace JSON manifests plus docs/en/CHANGELOG.md and docs/zh/CHANGELOG.md, then check:
+node scripts/release/preflight.mjs --check-only
 npm test
 bash scripts/check.sh
 ```
@@ -47,7 +48,7 @@ The workflow produces Linux, macOS, and Windows assets for amd64/arm64. The npm 
 - If scripts were fixed but `package.json.version` is unchanged, manually dispatch the Release workflow on current `main` with `retry_version` equal to its exact version. It rebuilds and safely resumes that release; ordinary merges never retry it. Conflicting unpublished tags/drafts must first be audited and cleaned up; never move an already successful release.
 - The workflow uploads by the draft's returned Release ID, not by assuming tag lookup is immediately consistent. On retries it checks tag, target commit, and asset digests. A public GitHub Release without npm completion is **not** success; fix access/network and resume before announcing.
 
-Success requires verified GitHub assets, npm tarball content, and the intended npm channel. Keep native plugin manifests and marketplace versions aligned with npm; staging rejects missing hooks or mismatched plugin versions. Update checks read stable npm `latest` with a 24-hour cache and two-second request limit; failed checks do not block commands. Updates are advisory, never automatic. Re-run the unified installer for every desired host, check each native result, and reload/trust the host. See [Installation](INSTALL.md).
+Success requires verified GitHub assets, npm tarball content, and the intended npm channel. Keep all 11 native plugin/marketplace JSON manifests aligned with `package.json` and `package-lock.json`; preflight and staging reject missing hooks, mismatched manifest versions, or missing EN/ZH changelog entries. Update checks query `/api/v1/client/cli-release` (falling back to npm `latest`) with a 24-hour cache and two-second request limit; failed checks do not block commands, while server `426 upgrade_required` enforces minimum supported versions. Users can inspect or apply updates with `ccneed update --check`, `ccneed update --agent <host>`, `ccneed update --skip <version>`, and opt-in `ccneed update --auto-update on|off`, then reload/trust the host. See [Installation](INSTALL.md).
 
 ## Stable-release group notification
 

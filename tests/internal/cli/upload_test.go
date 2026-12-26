@@ -31,7 +31,7 @@ func TestFilesUploadStreamsMultipartAndReturnsReusableLibraryID(t *testing.T) {
 // checkUploadedFile 验证真正的 multipart 上传内容与认证请求，避免以 JSON 假冒文件上传。
 func checkUploadedFile(t *testing.T, r *http.Request, content string) {
 	t.Helper()
-	if r.Method != "POST" || r.URL.Path != "/api/v1/usight-agent/library/files" {
+	if r.Method != "POST" || r.URL.Path != "/api/v1/ccneed/library/files" {
 		t.Errorf("unexpected request %s %s", r.Method, r.URL)
 	}
 	file, header, err := r.FormFile("file")

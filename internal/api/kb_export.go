@@ -92,7 +92,7 @@ func (c *Client) CopyKBExportWithDataset(ctx context.Context, kbID int64, format
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	endpoint := "/api/v1/usight-agent/kbs/" + strconv.FormatInt(kbID, 10) + "/export"
+	endpoint := "/api/v1/ccneed/kbs/" + strconv.FormatInt(kbID, 10) + "/export"
 	query := url.Values{"format": {format}}
 	if dataset != "all" {
 		query.Set("dataset", dataset)

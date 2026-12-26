@@ -110,7 +110,7 @@ func (c *Client) Create(ctx context.Context, selection resources.Selection, titl
 		Title   string   `json:"title,omitempty"`
 	}{selection.KBIDs, selection.FileIDs, title}
 	var result Created
-	if err := c.api.DoJSON(ctx, http.MethodPost, "/api/v1/usight-agent/threads", nil, body, &result); err != nil {
+	if err := c.api.DoJSON(ctx, http.MethodPost, "/api/v1/ccneed/threads", nil, body, &result); err != nil {
 		return Created{}, createFailure(err)
 	}
 	if !resources.ValidUUID(result.ThreadID) || !validWindow(result.ResourceWindow) || !validRevision(result.MetadataVersion) || resources.ValidateSelection(resources.Selection{KBIDs: result.KBIDs, FileIDs: result.FileIDs}) != nil {
@@ -141,7 +141,7 @@ func (c *Client) DeleteEmpty(ctx context.Context, threadID string) error {
 	var result struct {
 		Deleted bool `json:"deleted"`
 	}
-	return c.api.DoJSON(ctx, http.MethodDelete, "/api/v1/usight-agent/threads/"+threadID, query, nil, &result)
+	return c.api.DoJSON(ctx, http.MethodDelete, "/api/v1/ccneed/threads/"+threadID, query, nil, &result)
 }
 
 // ValidateList 校验列表参数，防止拼接未公布查询。
@@ -185,7 +185,7 @@ func (c *Client) List(ctx context.Context, view string, limit int) (Listing, err
 		return Listing{}, err
 	}
 	rows := []Summary{}
-	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/usight-agent/threads", url.Values{"view": {view}}, nil, &rows); err != nil {
+	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/ccneed/threads", url.Values{"view": {view}}, nil, &rows); err != nil {
 		return Listing{}, err
 	}
 	if len(rows) > 200 {

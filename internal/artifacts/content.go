@@ -97,5 +97,5 @@ func textMediaType(mediaType string) bool {
 //
 //	不含任意路径或远程 origin 的 API 路径。
 func contentEndpoint(threadID, artifactID string) string {
-	return "/api/v1/usight-agent/threads/" + threadID + "/workdir/artifacts/" + artifactID + "/content"
+	return "/api/v1/ccneed/threads/" + threadID + "/workdir/artifacts/" + artifactID + "/content"
 }

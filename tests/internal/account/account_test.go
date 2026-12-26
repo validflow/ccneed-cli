@@ -35,7 +35,7 @@ func overviewHandler(t *testing.T, calls *atomic.Int32) http.HandlerFunc {
 			t.Error("not an authenticated read")
 		}
 		switch r.URL.Path {
-		case "/api/v1/usight-agent/account":
+		case "/api/v1/ccneed/account":
 			_, _ = fmt.Fprint(w, `{"credits":{"left_credits":123,"subscription_credits":0,"subscription_credit_status":"available","is_pro":true,"details":{"private_metadata":"do-not-expose"}},"subscriptions":[{"id":123,"plan_name":"Personal","plan_level":1,"expired_at":"2027-01-01T00:00:00Z","private_metadata":"do-not-expose"}]}`)
 		default:
 			t.Errorf("unexpected API %s", r.URL)

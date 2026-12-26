@@ -27,7 +27,7 @@ func checkInitialBinding(t *testing.T, r *http.Request) {
 
 func TestThreadsListReturnsNamesAndRealIDsWithExplicitSourceLimit(t *testing.T) {
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/usight-agent/threads" || r.URL.Query().Get("view") != "archived" {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/ccneed/threads" || r.URL.Query().Get("view") != "archived" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
 		_, _ = fmt.Fprintf(w, `[{"thread_id":%q,"title":"Existing conversation","archived":true,"kb_ids":[],"library_file_ids":[],"resource_window_state":"locked","internal":"private-value"}]`, taskThread)

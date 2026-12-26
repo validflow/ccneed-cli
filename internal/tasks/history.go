@@ -88,7 +88,7 @@ func (c *Client) List(ctx context.Context, threadID string, options HistoryOptio
 		query.Set("client_request_id", options.RequestID)
 	}
 	var result History
-	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/usight-agent/threads/"+threadID+"/turns", query, nil, &result); err != nil {
+	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/ccneed/threads/"+threadID+"/turns", query, nil, &result); err != nil {
 		return History{}, err
 	}
 	if !validHistory(result, threadID, options) {

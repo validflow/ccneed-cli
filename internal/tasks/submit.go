@@ -144,7 +144,7 @@ func (c *Client) Submit(ctx context.Context, directory, threadID, requestID, mes
 		Message   string `json:"message"`
 		RequestID string `json:"client_request_id"`
 	}{message, requestID}
-	endpoint := "/api/v1/usight-agent/threads/" + threadID + "/turns"
+	endpoint := "/api/v1/ccneed/threads/" + threadID + "/turns"
 	err = c.api.DoJSON(ctx, http.MethodPost, endpoint, nil, body, &result)
 	if err != nil {
 		return Acknowledgement{}, submissionFailure(recovery, err)
