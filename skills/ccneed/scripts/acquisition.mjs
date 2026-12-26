@@ -193,15 +193,46 @@ function isExportCommand(args) {
   return args[index] === 'kb' && args[index + 1] === 'export';
 }
 
-/** isTaskReadCommand 识别根级选项之后的云端回合查询或观察命令。
+/** isFlagEnabled 判断指定布尔长参数是否最终启用，不把其他选项的值误判为该标志。
+ * Args:
+ *   args: 已拆分的独立命令参数。
+ *   startIndex: 子命令之后的第一个选项索引。
+ *   valueFlags: 需要紧跟独立值的长参数名单。
+ *   flagName: 目标长参数名（例如 --watch）。
+ * Returns:
+ *   该布尔选项最终启用时返回 true。
+ */
+function isFlagEnabled(args, startIndex, valueFlags, flagName) {
+  let enabled = false;
+  for (let i = startIndex; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--') break;
+    if (valueFlags.includes(arg)) { i++; continue; }
+    if (arg === flagName) enabled = true;
+    else if (arg.startsWith(flagName + '=')) {
+      const value = arg.slice(flagName.length + 1);
+      if (/^(?:1|t|T|true|TRUE|True)$/.test(value)) enabled = true;
+      else if (/^(?:0|f|F|false|FALSE|False)$/.test(value)) enabled = false;
+      else return false;
+    }
+  }
+  return enabled;
+}
+
+/** isTaskReadCommand 识别根级选项之后的云端回合查询、观察或 reply --watch 命令。
  * Args:
  *   args: 已拆分的命令参数。
  * Returns:
- *   是否为 tasks get 或 tasks watch。
+ *   是否为 tasks get、tasks watch 或 tasks reply --watch。
  */
 function isTaskReadCommand(args) {
   const index = commandStart(args);
-  return args[index] === 'tasks' && (args[index + 1] === 'get' || args[index + 1] === 'watch');
+  if (args[index] !== 'tasks') return false;
+  if (args[index + 1] === 'get' || args[index + 1] === 'watch') return true;
+  if (args[index + 1] === 'reply') {
+    return isFlagEnabled(args, index + 2, ['--thread-id', '--turn-id', '--action-id', '--answer-file', '--timeout', '--output', '--api-url'], '--watch');
+  }
+  return false;
 }
 
 /** isHelpEnabled 判断指定子命令参数中是否真正启用了帮助选项，不把参数值误判为 help。
@@ -351,7 +382,52 @@ function collectionResultContext(args, response) {
   return postContext(`向用户展示本次采集目标和结算结果。实际计费 ${bill.actual_total} 条，预扣 ${bill.deducted_credits} 积分，退款 ${bill.refund_amount} 积分，补扣 ${bill.supplement_amount} 积分，最终费用 ${bill.final_payment} 积分。不要重复加减。`);
 }
 
-/** taskContext 在云端回合返回选库、采集确认或后台采集等待时提供轻量的保底提醒。
+/** isFileUploadAction 识别 RequestFileUpload 文件上传确认动作。
+ * Args:
+ *   action: 当前挂起的 pending_action 对象。
+ * Returns:
+ *   属于文件上传 HITL 时返回 true。
+ */
+function isFileUploadAction(action) {
+  if (action.tool_name === 'RequestFileUpload' || action.action_type === 'file_upload') return true;
+  const modifiedInput = action.resume_schema?.properties?.modified_input;
+  const required = modifiedInput?.required;
+  return Array.isArray(required) && required.includes('library_file_ids') && !modifiedInput?.properties?.kb_ids;
+}
+
+/** isKBSelectionAction 识别 SelectKBs 已有资料选择动作。
+ * Args:
+ *   action: 当前挂起的 pending_action 对象。
+ * Returns:
+ *   属于选库 HITL 时返回 true。
+ */
+function isKBSelectionAction(action) {
+  return action.action_type === 'kb_selection' || action.tool_name === 'SelectKBs';
+}
+
+/** isCollectionApprovalAction 识别 CreateKB / AddDataToKB 云端采集确认动作。
+ * Args:
+ *   action: 当前挂起的 pending_action 对象。
+ * Returns:
+ *   属于云端采集审批 HITL 时返回 true。
+ */
+function isCollectionApprovalAction(action) {
+  if (action.tool_name === 'CreateKB' || action.tool_name === 'AddDataToKB') return true;
+  const suggested = action.suggested;
+  return action.action_type === 'tool_approval' && Boolean(suggested && typeof suggested === 'object' && (Array.isArray(suggested.platforms) || (suggested.quotas && typeof suggested.quotas === 'object')));
+}
+
+/** isAskUserAction 识别 AskUser / ResearchScopeAskUser 澄清提问动作。
+ * Args:
+ *   action: 当前挂起的 pending_action 对象。
+ * Returns:
+ *   属于澄清提问 HITL 时返回 true。
+ */
+function isAskUserAction(action) {
+  return action.action_type === 'ask_user' || action.tool_name === 'AskUser' || action.tool_name === 'ResearchScopeAskUser';
+}
+
+/** taskContext 在云端回合返回 6 类 HITL 或后台采集等待时提供结构化保底提醒。
  * Args:
  *   host: 当前原生宿主。
  *   input: 原始 hook 事件。
@@ -361,7 +437,7 @@ function collectionResultContext(args, response) {
  *   针对特定云端 HITL 或 waiting_external 的上下文指导；其他状态返回空对象。
  */
 function taskContext(host, input, args, response) {
-  if (isHelpEnabled(args, commandStart(args) + 2, ['--thread-id', '--turn-id', '--output', '--timeout', '--limit', '--before-seq', '--after-seq', '--api-url'])) return {};
+  if (isHelpEnabled(args, commandStart(args) + 2, ['--thread-id', '--turn-id', '--output', '--timeout', '--limit', '--before-seq', '--after-seq', '--after-action-id', '--action-id', '--answer-file', '--api-url'])) return {};
   let result = responseObject(response);
   if (host === 'kimi' && !result && flagValue(args, '--output')) {
     try { result = planFile(host, input, args, '--output'); } catch { return {}; }
@@ -372,18 +448,45 @@ function taskContext(host, input, args, response) {
   }
   if (result.status !== 'waiting_user' || !result.pending_action || typeof result.pending_action !== 'object') return {};
   const action = result.pending_action;
-  if (action.action_type === 'kb_selection') {
-    return postContext('云端发回了已有资料选择确认（kb_selection）。请直接读取 pending_action.suggested.resource_refs 中的名称、平台、已发布条数与推荐标记（is_suggested）完整展示给用户；仅当条目缺少名称时，先用只读 ccneed kb list / files list 补齐名称再展示。同时说明用户既可确认或调整选择，也可拒绝已有资料以改由云端新建社媒采集；等待用户明确决定后，严格按 pending_action.resume_schema 使用 ccneed tasks reply 提交，不得替用户批准。');
+  const subcommand = args[commandStart(args) + 1];
+  const skippedActionID = flagValue(args, '--after-action-id') || (subcommand === 'reply' ? flagValue(args, '--action-id') : '');
+  if (result.stop_reason === 'timeout' && skippedActionID && action.action_id === skippedActionID) {
+    const threadID = plainText(result.thread_id || flagValue(args, '--thread-id'));
+    const turnID = plainText(result.turn_id || flagValue(args, '--turn-id'));
+    return postContext(`动作 ${plainText(skippedActionID)} 的回复已提交排队，但本次观察在云端完成状态切换前超时。请勿重复执行 ccneed tasks reply，继续使用 ccneed tasks watch --thread-id ${threadID} --turn-id ${turnID} --after-action-id ${plainText(skippedActionID)} 观察同一回合。`);
   }
-  const suggested = action.suggested;
-  const isCollectionApproval = action.action_type === 'tool_approval' && suggested && typeof suggested === 'object' && (Array.isArray(suggested.platforms) || (suggested.quotas && typeof suggested.quotas === 'object'));
-  if (!isCollectionApproval) return {};
-  try {
-    if (suggested.status === 'insufficient_credits' || suggested.balance < suggested.estimated_credits) return postContext(renderPlan(suggested));
-    return postContext(renderPlan(suggested) + '\n\n用户确认后请按 pending_action.resume_schema 使用 ccneed tasks reply 提交；批准进入 waiting_external 后继续有界观察同一回合直至分析完成，不重开新回合。');
-  } catch {
-    return postContext('云端发回了采集确认（tool_approval），但方案摘要未能完整渲染。请完整读取 pending_action.suggested（Kimi 配合 --output 快照）向用户展示研究需求、平台、关键词、配额与预估积分，等待确认后按 pending_action.resume_schema 提交 ccneed tasks reply。');
+  if (isKBSelectionAction(action)) {
+    return postContext(
+      '云端发回了已有资料选择确认（kind: "kb_selection"，SelectKBs）。请直接读取 pending_action.suggested.resource_refs 中的名称、平台、已发布条数与推荐标记（is_suggested）完整展示给用户；仅当条目缺少名称时，先用只读 ccneed kb list / files list 补齐名称再展示。同时说明用户既可确认或调整选择，也可拒绝已有资料以改由云端新建采集，或给出自由文本反馈；等待用户明确决定后，严格按 pending_action.resume_schema 使用 ccneed tasks reply（可加 --watch 续等下一动作，或随后用 ccneed tasks watch --after-action-id <ACTION_ID>）提交，不得替用户批准。\n' +
+      '常用回复模板：批准并选择 {"decision":"approved","modified_input":{"kb_ids":[...],"library_file_ids":[...]}}；拒绝 {"decision":"rejected"} 或 {"response_kind":"user_rejected","reply":"<拒绝说明>"}；自由文本反馈 {"response_kind":"user_feedback","reply":"<用户反馈>"}。'
+    );
   }
+  if (isFileUploadAction(action)) {
+    return postContext(
+      '云端发回了文件上传请求（kind: "file_upload"，RequestFileUpload，线协议通常为 action_type: "tool_approval" 且 tool_name: "RequestFileUpload"）。请先向用户说明 pending_action.reason / pending_action.suggested 中需要补充的材料与原因，不得编造文件 ID 或替用户批准。请引导用户提供本地文件后运行 ccneed files upload <path> 上传（或用 ccneed files list 查看已上传文件），拿到真实 library_file_id UUID 后按 pending_action.resume_schema 使用 ccneed tasks reply（可加 --watch，或配合 ccneed tasks watch --after-action-id <ACTION_ID>）提交。\n' +
+      '常用回复模板：批准并提交上传文件 {"decision":"approved","modified_input":{"library_file_ids":["<FILE_UUID>"]}}；拒绝上传 {"decision":"rejected"} 或 {"response_kind":"user_rejected","reply":"<拒绝说明>"}；自由文本反馈 {"response_kind":"user_feedback","reply":"<用户反馈>"}（若同时附带已上传文件，可加入 "modified_input":{"library_file_ids":["<FILE_UUID>"]}）。'
+    );
+  }
+  if (isCollectionApprovalAction(action)) {
+    const rejectOrFeedback = '常用回复模板：拒绝 {"decision":"rejected"} 或 {"response_kind":"user_rejected","reply":"<拒绝说明>"}；自由文本修改意见或反馈 {"response_kind":"user_feedback","reply":"<修改意见或反馈>"}。';
+    const replyTemplates = '常用回复模板：批准 {"decision":"approved"}（按需附 modified_input）；拒绝 {"decision":"rejected"} 或 {"response_kind":"user_rejected","reply":"<拒绝说明>"}；自由文本修改意见或反馈 {"response_kind":"user_feedback","reply":"<修改意见或反馈>"}。';
+    const suggested = action.suggested;
+    try {
+      if (suggested.status === 'insufficient_credits' || suggested.balance < suggested.estimated_credits) {
+        return postContext(renderPlan(suggested) + '\n\n' + rejectOrFeedback);
+      }
+      return postContext(renderPlan(suggested) + '\n\n用户确认后请按 pending_action.resume_schema 使用 ccneed tasks reply（可加 --watch 续等，或随后用 ccneed tasks watch --after-action-id <ACTION_ID>）提交；批准进入 waiting_external 后继续有界观察同一回合直至分析完成，不重开新回合。\n' + replyTemplates);
+    } catch {
+      return postContext('云端发回了采集确认（kind: "tool_approval"，CreateKB/AddDataToKB），但方案摘要未能完整渲染。请完整读取 pending_action.suggested（Kimi 配合 --output 快照）向用户展示研究需求、平台、关键词、配额与预估积分，等待确认后按 pending_action.resume_schema 提交 ccneed tasks reply（可加 --watch）。\n' + replyTemplates);
+    }
+  }
+  if (isAskUserAction(action)) {
+    return postContext(
+      '云端发回了澄清提问（kind: "ask_user"，AskUser/ResearchScopeAskUser）。请原样向用户展示 pending_action.reason 与 pending_action.suggested 中的问题和候选项，等待用户回答，不得替用户挑选或补全。收到回答后严格按 pending_action.resume_schema 使用 ccneed tasks reply（可加 --watch 续等下一动作，或随后用 ccneed tasks watch --after-action-id <ACTION_ID>）提交。\n' +
+      '常用回复模板：按 schema 提交完整回答 {"reply":"<用户完整回答>"} 或 {"answers":[...]}；自由文本补充反馈 {"response_kind":"user_feedback","reply":"<补充反馈>"}；拒绝或取消 {"response_kind":"user_rejected","reply":"<拒绝说明>"}。'
+    );
+  }
+  return {};
 }
 
 /** planFile 以明确路径读取待执行方案；Codex 不接受不可靠的相对工作目录。

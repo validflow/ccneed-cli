@@ -6,6 +6,7 @@
 
 - 新增统一更新命令 `ccneed update`（支持 `--check`、`--agent <host>`、`--skip <version>`、`--auto-update on|off`），在 API 请求中附带 CLI 版本头，支持服务端 `426 upgrade_required` 强制升级门禁与 `/api/v1/client/cli-release` 版本检查接口（并保留 npm `latest` 兜底），同步增强原生宿主 Hook 与共享 Skill 的更新感知（CCN-1436）。
 - 全量切换 CCNeed 接口路径，从 `/api/v1/usight-agent/*` 迁移至 `/api/v1/ccneed/*`（CCN-1437）。
+- 完整对齐 6 类 HITL 与新版 Harness 协议（`AskUser`、`ResearchScopeAskUser`、`SelectKBs`、`RequestFileUpload`、`CreateKB`、`AddDataToKB`）：新增 `tasks watch --after-action-id` 与 `tasks reply --watch`（附带观察失败时的 `reply_recovery` 恢复指引）支持连续多轮 HITL 无缝观察；回合快照支持 `pending_action.tool_name`、`planning` / `waiting_external` 进度里程碑与可选 `todos` 规划列表（`title`、`status`）；保留白名单 409 冲突码（`external_wait_active`、`action_stale`、`upload_file_unavailable`）；宿主 Hook 与共享 Skill 补齐 `RequestFileUpload` 上传指引及自由文本 `user_feedback`/`user_rejected` 回复模板。
 - 修复 `kb get` 与 `kb watch` 对已软删除知识库的查询：改为请求 `/api/v1/ccneed/kbs?include_deleted=true`，恢复 `deleted_at` 返回与 `stop_reason: "deleted"` 终止语义，同时保持 `kb list` 默认仅列出未删除知识库。
 - 加固发行预检与发布流程：校验全部 12 份 JSON 清单、`package-lock.json` 与中英文更新记录的一致性，并仅提取当前版本章节作为 GitHub Release 说明。
 

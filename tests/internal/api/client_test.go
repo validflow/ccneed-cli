@@ -133,3 +133,114 @@ func TestClientCancellationPreservesCause(t *testing.T) {
 		t.Fatalf("cancellation cause lost: %v", err)
 	}
 }
+
+func TestClientPreservesAllowlistedTurnConflictCodesOnly(t *testing.T) {
+	cases := []struct {
+		name     string
+		endpoint string
+		status   int
+		body     string
+		wantCode string
+		forbid   string
+	}{
+		{
+			name:     "turns external_wait_active via detail.code",
+			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/turns",
+			status:   http.StatusConflict,
+			body:     `{"detail":{"code":"external_wait_active","message":"private wait metadata"}}`,
+			wantCode: "external_wait_active",
+			forbid:   "private wait metadata",
+		},
+		{
+			name:     "resume action_stale via string detail",
+			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/resume",
+			status:   http.StatusConflict,
+			body:     `{"detail":"action_stale"}`,
+			wantCode: "action_stale",
+		},
+		{
+			name:     "resume action_stale via detail.code",
+			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/resume",
+			status:   http.StatusConflict,
+			body:     `{"detail":{"code":"action_stale"}}`,
+			wantCode: "action_stale",
+		},
+		{
+			name:     "resume upload_file_unavailable via detail.code",
+			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/resume",
+			status:   http.StatusConflict,
+			body:     `{"detail":{"code":"upload_file_unavailable","message":"secret-file-name"}}`,
+			wantCode: "upload_file_unavailable",
+			forbid:   "secret-file-name",
+		},
+		{
+			name:     "resume upload_file_unavailable via detail.reason_code",
+			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/resume",
+			status:   http.StatusConflict,
+			body:     `{"detail":{"reason_code":"upload_file_unavailable"}}`,
+			wantCode: "upload_file_unavailable",
+		},
+		{
+			name:     "untrusted string detail falls back to conflict",
+			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/resume",
+			status:   http.StatusConflict,
+			body:     `{"detail":"untrusted_server_error"}`,
+			wantCode: "conflict",
+			forbid:   "untrusted_server_error",
+		},
+		{
+			name:     "untrusted object detail.code falls back to conflict",
+			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/turns",
+			status:   http.StatusConflict,
+			body:     `{"detail":{"code":"arbitrary_internal_code"}}`,
+			wantCode: "conflict",
+			forbid:   "arbitrary_internal_code",
+		},
+		{
+			name:     "malformed 409 body falls back to conflict",
+			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/resume",
+			status:   http.StatusConflict,
+			body:     `not-json`,
+			wantCode: "conflict",
+		},
+		{
+			name:     "non-409 does not map turn conflict codes",
+			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/resume",
+			status:   http.StatusUnprocessableEntity,
+			body:     `{"detail":"action_stale"}`,
+			wantCode: "invalid_input",
+		},
+		{
+			name:     "unrelated endpoint 409 does not map turn conflict codes",
+			endpoint: "/api/v1/ccneed/files",
+			status:   http.StatusConflict,
+			body:     `{"detail":"action_stale"}`,
+			wantCode: "conflict",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				_, _ = fmt.Fprint(w, tc.body)
+			}))
+			defer server.Close()
+			client, err := api.New(server.URL, "test-only-value", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = client.DoJSON(context.Background(), http.MethodPost, tc.endpoint, nil, map[string]string{}, nil)
+			var apiErr *api.Error
+			if !errors.As(err, &apiErr) {
+				t.Fatalf("expected *api.Error, got %v", err)
+			}
+			if apiErr.Code != tc.wantCode || apiErr.Status != tc.status {
+				t.Fatalf("got code=%q status=%d, want code=%q status=%d", apiErr.Code, apiErr.Status, tc.wantCode, tc.status)
+			}
+			if tc.forbid != "" && strings.Contains(err.Error(), tc.forbid) {
+				t.Fatalf("error leaked untrusted string %q: %v", tc.forbid, err)
+			}
+		})
+	}
+}

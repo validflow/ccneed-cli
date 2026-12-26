@@ -166,6 +166,8 @@ func TestTasksValidateArgumentsBeforeConnection(t *testing.T) {
 		{"tasks", "get", "--thread-id", "../bad", "--turn-id", taskTurn},
 		append(taskArgs("watch"), "--timeout", "0s"),
 		append(taskArgs("watch"), "--timeout", "11m"),
+		append(taskArgs("watch"), "--after-action-id", ""),
+		append(taskArgs("watch"), "--after-action-id", "bad action id"),
 		append(taskArgs("get"), "--limit", "0"),
 		append(taskArgs("get"), "--before-seq", "7", "--after-seq", "8"),
 		append(taskArgs("get"), "--after-seq", "-1"),
@@ -179,5 +181,61 @@ func TestTasksValidateArgumentsBeforeConnection(t *testing.T) {
 		if code == 0 || calls.Load() != 0 || !strings.Contains(stdout.String(), `"code":"invalid_input"`) {
 			t.Fatalf("exit=%d calls=%d output=%s", code, calls.Load(), stdout.String())
 		}
+	}
+}
+
+func TestTasksGetAcceptsToolNamePlanningExternalProgressAndTodos(t *testing.T) {
+	body := fmt.Sprintf(`{"thread_id":%q,"turn_id":%q,"conversation_turn_idx":1,"status":"waiting_user","cloud_status":"paused","pending_action":{"action_id":"upload-1","action_type":"tool_approval","tool_name":"RequestFileUpload","reason":"请上传竞品截图","resume_schema":{"type":"object","required":["decision"]}},"artifacts":[],"progress":{"events":[{"seq":9,"stage":"planning","state":"completed","summary":"Planning completed."},{"seq":10,"stage":"data_collection","state":"waiting_external","summary":"Data collection waiting external."},{"seq":11,"stage":"data_collection","state":"waiting_for_external_task","summary":"Waiting for external collection."}],"has_more":false,"next_after_seq":11},"todos":[{"title":"收集资料","status":"done"},{"title":"等待用户上传文件","status":"in_progress"},{"title":"跳过旧步骤","status":"skipped"},{"title":"生成最终报告","status":"pending"}]}`, taskThread, taskTurn)
+	code, output := runTaskCommand(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, body)
+	}, taskArgs("get")...)
+	if code != 0 || !strings.Contains(output, `"tool_name":"RequestFileUpload"`) || !strings.Contains(output, `"stage":"planning"`) || !strings.Contains(output, `"state":"waiting_external"`) || !strings.Contains(output, `"title":"等待用户上传文件"`) || !strings.Contains(output, `"status":"done"`) || !strings.Contains(output, `"status":"skipped"`) {
+		t.Fatalf("exit=%d output=%s", code, output)
+	}
+}
+
+func TestTasksGetRejectsMalformedTodos(t *testing.T) {
+	overlong := strings.Repeat("a", 201)
+	for _, todos := range []string{
+		`[{"title":"","status":"pending"}]`,
+		fmt.Sprintf(`[{"title":%q,"status":"pending"}]`, overlong),
+		`[{"title":"step","status":"invalid_status"}]`,
+		`[{"content":"legacy-wrong-key","status":"pending"}]`,
+	} {
+		body := fmt.Sprintf(`{"thread_id":%q,"turn_id":%q,"conversation_turn_idx":1,"status":"running","cloud_status":"running","artifacts":[],"todos":%s}`, taskThread, taskTurn, todos)
+		code, output := runTaskCommand(t, func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = fmt.Fprint(w, body)
+		}, taskArgs("get")...)
+		if code == 0 || !strings.Contains(output, `"code":"invalid_response"`) {
+			t.Fatalf("todos=%s exit=%d output=%s", todos, code, output)
+		}
+	}
+}
+
+func TestTasksWatchAfterActionIDSkipsStaleActionAndReturnsNextHITL(t *testing.T) {
+	var calls atomic.Int32
+	stale := fmt.Sprintf(`{"thread_id":%q,"turn_id":%q,"conversation_turn_idx":1,"status":"waiting_user","cloud_status":"paused","pending_action":{"action_id":"act-1","action_type":"ask_user","tool_name":"AskUser","resume_schema":{"type":"object"}},"artifacts":[]}`, taskThread, taskTurn)
+	next := fmt.Sprintf(`{"thread_id":%q,"turn_id":%q,"conversation_turn_idx":1,"status":"waiting_user","cloud_status":"paused","pending_action":{"action_id":"act-2","action_type":"tool_approval","tool_name":"RequestFileUpload","resume_schema":{"type":"object","required":["decision"]}},"artifacts":[]}`, taskThread, taskTurn)
+	code, output := runTaskCommand(t, func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) == 1 {
+			_, _ = fmt.Fprint(w, stale)
+			return
+		}
+		_, _ = fmt.Fprint(w, next)
+	}, append(taskArgs("watch"), "--after-action-id", "act-1", "--timeout", "5s")...)
+	if code != 0 || calls.Load() != 2 || !strings.Contains(output, `"stop_reason":"waiting_user"`) || !strings.Contains(output, `"action_id":"act-2"`) || !strings.Contains(output, `"tool_name":"RequestFileUpload"`) {
+		t.Fatalf("exit=%d calls=%d output=%s", code, calls.Load(), output)
+	}
+}
+
+func TestTasksWatchAfterActionIDTimesOutIfStalePersists(t *testing.T) {
+	var calls atomic.Int32
+	stale := fmt.Sprintf(`{"thread_id":%q,"turn_id":%q,"conversation_turn_idx":1,"status":"waiting_user","cloud_status":"paused","pending_action":{"action_id":"act-1","action_type":"ask_user","resume_schema":{"type":"object"}},"artifacts":[]}`, taskThread, taskTurn)
+	code, output := runTaskCommand(t, func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		_, _ = fmt.Fprint(w, stale)
+	}, append(taskArgs("watch"), "--after-action-id", "act-1", "--timeout", "1s")...)
+	if code != 0 || calls.Load() != 1 || !strings.Contains(output, `"stop_reason":"timeout"`) || !strings.Contains(output, `"action_id":"act-1"`) {
+		t.Fatalf("exit=%d calls=%d output=%s", code, calls.Load(), output)
 	}
 }

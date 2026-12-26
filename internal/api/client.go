@@ -231,7 +231,7 @@ func (c *Client) DoJSON(ctx context.Context, method, path string, query url.Valu
 	return decodeResponse(response.Body, result)
 }
 
-// responseCode 仅从明确的采集错误中读取白名单原因，不输出响应正文。
+// responseCode 仅从明确的采集或回合冲突错误中读取白名单原因，不输出响应正文。
 //
 // Args:
 //
@@ -243,23 +243,107 @@ func (c *Client) DoJSON(ctx context.Context, method, path string, query url.Valu
 //	已知业务原因或通用 HTTP 错误码。
 func responseCode(endpoint string, response *http.Response) string {
 	status := response.StatusCode
-	if endpoint != "/api/v1/ccneed/kbs/start" || (status != 400 && status != 409 && status != 422) {
+	if endpoint == "/api/v1/ccneed/kbs/start" && (status == 400 || status == 409 || status == 422) {
+		if code := allowlistedStartReason(response.Body); code != "" {
+			return code
+		}
 		return statusCode(status)
 	}
+	if status == http.StatusConflict && isTurnConflictEndpoint(endpoint) {
+		if code := allowlistedConflictCode(response.Body); code != "" {
+			return code
+		}
+	}
+	return statusCode(status)
+}
+
+// isTurnConflictEndpoint 判断路径是否为可能返回结构化 409 的回合提交或恢复接口。
+//
+// Args:
+//
+//	endpoint: 规范化后的请求路径。
+//
+// Returns:
+//
+//	路径匹配单会话 /turns 或 /resume 时为真。
+func isTurnConflictEndpoint(endpoint string) bool {
+	rest, ok := strings.CutPrefix(endpoint, "/api/v1/ccneed/threads/")
+	if !ok {
+		return false
+	}
+	for _, suffix := range []string{"/turns", "/resume"} {
+		if threadID, matched := strings.CutSuffix(rest, suffix); matched {
+			return threadID != "" && !strings.Contains(threadID, "/")
+		}
+	}
+	return false
+}
+
+// allowlistedStartReason 仅从采集启动失败响应中提取白名单 reason_code。
+//
+// Args:
+//
+//	body: 服务端错误响应正文。
+//
+// Returns:
+//
+//	允许公开的采集错误码，未命中时返回空字符串。
+func allowlistedStartReason(body io.Reader) string {
 	var result struct {
 		Detail struct {
 			Reason string `json:"reason_code"`
 		} `json:"detail"`
 	}
-	if decodeResponse(io.LimitReader(response.Body, 16*1024), &result) != nil {
-		return statusCode(status)
+	if decodeResponse(io.LimitReader(body, 16*1024), &result) != nil {
+		return ""
 	}
 	switch result.Detail.Reason {
 	case "insufficient_credits", "quote_changed", "invalid_prepared_plan", "idempotency_plan_conflict",
 		"invalid_platform_quota", "invalid_keyword_plan", "invalid_collection_sort", "kb_not_ready", "unsupported_content_scope":
 		return result.Detail.Reason
 	}
-	return statusCode(status)
+	return ""
+}
+
+// allowlistedConflictCode 仅从回合 409 响应中提取白名单冲突码，绝不回显任意服务端文案。
+//
+// Args:
+//
+//	body: 服务端 409 错误响应正文。
+//
+// Returns:
+//
+//	允许公开的冲突错误码，未命中时返回空字符串。
+func allowlistedConflictCode(body io.Reader) string {
+	var envelope struct {
+		Detail json.RawMessage `json:"detail"`
+	}
+	if decodeResponse(io.LimitReader(body, 16*1024), &envelope) != nil || len(envelope.Detail) == 0 {
+		return ""
+	}
+	var detailText string
+	if json.Unmarshal(envelope.Detail, &detailText) == nil {
+		if detailText == "action_stale" {
+			return "action_stale"
+		}
+		return ""
+	}
+	var detail struct {
+		Code   string `json:"code"`
+		Reason string `json:"reason_code"`
+	}
+	if json.Unmarshal(envelope.Detail, &detail) != nil {
+		return ""
+	}
+	candidate := detail.Code
+	if candidate == "" {
+		candidate = detail.Reason
+	}
+	switch candidate {
+	case "external_wait_active", "action_stale", "upload_file_unavailable":
+		return candidate
+	}
+	return ""
 }
 
 // jsonRequest 只在已绑定 origin 的 /api/v1 路径构造请求。
