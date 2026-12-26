@@ -1,0 +1,21 @@
+title = "CCNeed CLI Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Allow lockfile checksums"
+paths = [
+  '''^package-lock\.json$''',
+  '''^go\.sum$''',
+]
+
+[[allowlists]]
+description = "Allow synthetic HS256 JWT fixtures inside unit tests only"
+condition = "AND"
+paths = [
+  '''^tests/''',
+]
+regexes = [
+  '''eyJhbGciOiJIUzI1NiJ9\.''',
+]

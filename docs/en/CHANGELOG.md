@@ -2,6 +2,15 @@
 
 English · [中文](../zh/CHANGELOG.md)
 
+## 0.1.26
+
+- Add unified `ccneed update` lifecycle (`--check`, `--agent <host>`, `--skip <version>`, `--auto-update on|off`), send CLI version headers on API requests, handle HTTP `426 upgrade_required` hard-gate responses cleanly, query `/api/v1/client/cli-release` (with npm `latest` fallback), and surface update awareness in native host hooks and the shared Skill (CCN-1436).
+- Switch all CCNeed API routes from `/api/v1/usight-agent/*` to `/api/v1/ccneed/*` (CCN-1437).
+- Fix `kb get` and `kb watch` soft-delete handling by querying `/api/v1/ccneed/kbs?include_deleted=true`, restoring `deleted_at` reporting and `stop_reason: "deleted"` while keeping `kb list` on active knowledge bases by default.
+- Harden release preflight and publishing: verify version parity across all 12 JSON manifests, `package-lock.json`, and EN/ZH changelogs, and publish only the matching version section as the GitHub Release body.
+
+`/api/v1/ccneed/*`, `/api/v1/client/cli-release`, and HTTP `426 upgrade_required` enforcement require the matching Club deployment.
+
 ## 0.1.25
 
 - Add end-to-end e-commerce support (CCN-1419): accept `domain: "commerce"` capabilities in `kb platforms` without requiring social-only media/sort arrays.

@@ -52,7 +52,7 @@
 ### 让 Agent 帮你安装
 
 ```text
-请阅读 https://github.com/validflow/ccneed-cli/blob/main/docs/en/INSTALL.md，
+请阅读 https://github.com/validflow/ccneed-cli/blob/main/docs/zh/INSTALL.md，
 为我当前使用的 Agent 安装或更新 CCNeed CLI 和原生插件。
 ```
 
@@ -67,6 +67,17 @@ npx @validflow/ccneed-cli@latest install --agent codex
 在[安装指南](docs/zh/INSTALL.md)中选择所用 Agent 的安装标识；多个标识用逗号组合，只配置你选择的宿主。
 
 按安装结果完成原生管理器中的操作，再重载 Agent；部分宿主需要在应用内导入插件。兼容要求和接入步骤见[安装指南](docs/zh/INSTALL.md)。
+
+### 检查与管理更新
+
+安装完成后，可直接通过 `ccneed update` 检查、执行或配置更新：
+
+```bash
+ccneed update --check
+ccneed update --agent codex
+ccneed update --auto-update on   # 或 off
+ccneed update --skip 0.1.26
+```
 
 ## 登录
 
@@ -126,6 +137,7 @@ ccneed run "研究 iPhone 18 的相关讨论并生成报告" --kb-id KB_ID --fil
 | ⏱️ 跟踪采集与打标进度 | `ccneed kb watch --kb-id KB_ID` |
 | 📤 导出知识库数据（支持 `all`/`social`/`commerce`） | `ccneed kb export --kb-id KB_ID --format csv` |
 | 🚀 开启云端研究 | `ccneed run "你的研究问题" --kb-id KB_ID` |
+| 🔄 检查或更新 CLI 与原生插件 | `ccneed update --agent codex`（支持 `--check`、`--auto-update on\|off`、`--skip VERSION`） |
 
 具体参数可用 `ccneed <命令> --help` 查看。
 

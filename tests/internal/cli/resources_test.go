@@ -11,12 +11,36 @@ import (
 
 func TestKBListDisplaysSelectionAndCollectionStatus(t *testing.T) {
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/ccneed/kbs" || r.Method != "GET" {
+		if r.URL.Path != "/api/v1/ccneed/kbs" || r.Method != "GET" || r.URL.Query().Get("include_deleted") != "" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
 		_, _ = fmt.Fprint(w, `[{"id":7,"name":"社媒","can_select":false,"active_run_status":"running","post_count":10,"disabled_reason":"collecting","internal":"private-value"}]`)
 	}, "kb", "list")
 	if code != 0 || !strings.Contains(output, `"id":7`) || !strings.Contains(output, `"can_select":false`) || !strings.Contains(output, `"active_run_status":"running"`) || strings.Contains(output, "private-") {
+		t.Fatalf("exit=%d output=%s", code, output)
+	}
+}
+
+func TestKBGetQueriesIncludeDeletedAndReturnsSoftDeletedKB(t *testing.T) {
+	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/ccneed/kbs" || r.Method != "GET" || r.URL.Query().Get("include_deleted") != "true" {
+			t.Errorf("unexpected %s %s", r.Method, r.URL)
+		}
+		_, _ = fmt.Fprint(w, `[{"id":7,"name":"Deleted KB","can_select":false,"post_count":10,"deleted_at":"2026-12-25T10:00:00Z"}]`)
+	}, "kb", "get", "--kb-id", "7")
+	if code != 0 || !strings.Contains(output, `"id":7`) || !strings.Contains(output, `"deleted_at":"2026-12-25T10:00:00Z"`) {
+		t.Fatalf("exit=%d output=%s", code, output)
+	}
+}
+
+func TestKBWatchQueriesIncludeDeletedAndStopsOnDeleted(t *testing.T) {
+	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/ccneed/kbs" || r.Method != "GET" || r.URL.Query().Get("include_deleted") != "true" {
+			t.Errorf("unexpected %s %s", r.Method, r.URL)
+		}
+		_, _ = fmt.Fprint(w, `[{"id":42,"name":"Deleted KB","platforms":["amazon"],"post_count":0,"published_post_count":0,"active_run_status":null,"active_run_collected_count":0,"can_select":false,"deleted_at":"2026-12-25T10:00:00Z"}]`)
+	}, "kb", "watch", "--kb-id", "42", "--timeout", "5s")
+	if code != 0 || !strings.Contains(output, `"stop_reason":"deleted"`) || !strings.Contains(output, `"deleted_at":"2026-12-25T10:00:00Z"`) {
 		t.Fatalf("exit=%d output=%s", code, output)
 	}
 }

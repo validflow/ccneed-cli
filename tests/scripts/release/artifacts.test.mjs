@@ -34,7 +34,8 @@ function fixture() {
     writeFileSync(join(root, 'docs', language, 'INSTALL.md'), 'fixture agent installation ' + language);
   }
   mkdirSync(join(root, 'assets'));
-  writeFileSync(join(root, 'assets', 'ccneed-logo.png'), Buffer.from('fixture logo'));
+  writeFileSync(join(root, 'assets', 'wordmark-light.png'), Buffer.from('fixture wordmark'));
+  writeFileSync(join(root, 'assets', 'ccneed-icon.png'), Buffer.from('fixture icon'));
   mkdirSync(join(root, 'assets', 'agents'));
   writeFileSync(join(root, 'assets', 'agents', 'kimi.svg'), '<svg/>');
   writeFileSync(join(root, 'LICENSE'), 'fixture license');
@@ -73,7 +74,8 @@ test('npm staging includes same-source Skill and complete checksum map for all s
   for (const language of ['en', 'zh']) assert.equal(readFileSync(join(out, 'npm', 'docs', language, 'INSTALL.md'), 'utf8'), 'fixture agent installation ' + language);
   assert.equal(readFileSync(join(out, 'npm', 'README.zh.md'), 'utf8'), 'fixture');
   assert.equal(existsSync(join(out, 'npm', 'INSTALL.md')), false);
-  assert.deepEqual(readFileSync(join(out, 'npm', 'assets', 'ccneed-logo.png')), Buffer.from('fixture logo'));
+  assert.deepEqual(readFileSync(join(out, 'npm', 'assets', 'wordmark-light.png')), Buffer.from('fixture wordmark'));
+  assert.deepEqual(readFileSync(join(out, 'npm', 'assets', 'ccneed-icon.png')), Buffer.from('fixture icon'));
   assert.equal(JSON.parse(readFileSync(join(out, 'npm', 'package.json'))).version, '0.1.0');
   writeFileSync(join(out, targets('0.1.0')[0].asset), 'corrupt');
   assert.throws(() => verifyArtifacts(out), /checksum/);

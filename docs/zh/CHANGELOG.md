@@ -2,6 +2,15 @@
 
 [English](../en/CHANGELOG.md) · 中文
 
+## 0.1.26
+
+- 新增统一更新命令 `ccneed update`（支持 `--check`、`--agent <host>`、`--skip <version>`、`--auto-update on|off`），在 API 请求中附带 CLI 版本头，支持服务端 `426 upgrade_required` 强制升级门禁与 `/api/v1/client/cli-release` 版本检查接口（并保留 npm `latest` 兜底），同步增强原生宿主 Hook 与共享 Skill 的更新感知（CCN-1436）。
+- 全量切换 CCNeed 接口路径，从 `/api/v1/usight-agent/*` 迁移至 `/api/v1/ccneed/*`（CCN-1437）。
+- 修复 `kb get` 与 `kb watch` 对已软删除知识库的查询：改为请求 `/api/v1/ccneed/kbs?include_deleted=true`，恢复 `deleted_at` 返回与 `stop_reason: "deleted"` 终止语义，同时保持 `kb list` 默认仅列出未删除知识库。
+- 加固发行预检与发布流程：校验全部 12 份 JSON 清单、`package-lock.json` 与中英文更新记录的一致性，并仅提取当前版本章节作为 GitHub Release 说明。
+
+`/api/v1/ccneed/*`、`/api/v1/client/cli-release` 与 `426 upgrade_required` 强制升级校验需要配套 Club 服务端部署。
+
 ## 0.1.25
 
 - 全面适配电商数据接入（CCN-1419）：`kb platforms` 支持 `domain: "commerce"` 电商平台能力矩阵（放宽社媒专属媒体/排序校验），避免电商平台放量时触发 `invalid_response`。

@@ -23,6 +23,40 @@ type Client struct{ api *api.Client }
 //	资源能力客户端。
 func New(client *api.Client) *Client { return &Client{api: client} }
 
+// listKnowledgeBases 读取当前账号的知识库摘要，按需包含已软删除条目。
+//
+// Args:
+//
+//	ctx: 本地请求上下文。
+//	includeDeleted: 为真时请求服务端返回已软删除知识库。
+//
+// Returns:
+//
+//	经过校验的知识库摘要切片，或错误。
+//
+// Errors:
+//
+//	鉴权、传输或摘要身份无效时失败关闭。
+func (c *Client) listKnowledgeBases(ctx context.Context, includeDeleted bool) ([]KnowledgeBase, error) {
+	var query url.Values
+	if includeDeleted {
+		query = url.Values{"include_deleted": {"true"}}
+	}
+	rows := []KnowledgeBase{}
+	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/ccneed/kbs", query, nil, &rows); err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		if row.ID <= 0 || row.Name == "" || row.PostCount < 0 || row.PublishedPostCount < 0 || row.CollectedCount < 0 {
+			return nil, &api.Error{Code: "invalid_response"}
+		}
+	}
+	if rows == nil {
+		rows = []KnowledgeBase{}
+	}
+	return rows, nil
+}
+
 // KnowledgeBases 返回当前账号的知识库状态和是否可绑定。
 //
 // Args:
@@ -37,22 +71,14 @@ func New(client *api.Client) *Client { return &Client{api: client} }
 //
 //	鉴权、传输或摘要身份无效时失败关闭。
 func (c *Client) KnowledgeBases(ctx context.Context) (KnowledgeListing, error) {
-	rows := []KnowledgeBase{}
-	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/ccneed/kbs", nil, nil, &rows); err != nil {
+	rows, err := c.listKnowledgeBases(ctx, false)
+	if err != nil {
 		return KnowledgeListing{}, err
-	}
-	for _, row := range rows {
-		if row.ID <= 0 || row.Name == "" || row.PostCount < 0 || row.PublishedPostCount < 0 || row.CollectedCount < 0 {
-			return KnowledgeListing{}, &api.Error{Code: "invalid_response"}
-		}
-	}
-	if rows == nil {
-		rows = []KnowledgeBase{}
 	}
 	return KnowledgeListing{KnowledgeBases: rows}, nil
 }
 
-// KnowledgeBaseStatus 根据真实数字标识从现有账号列表选取状态。
+// KnowledgeBaseStatus 根据真实数字标识从账号知识库状态中选取条目，包含已软删除记录。
 //
 // Args:
 //
@@ -70,11 +96,11 @@ func (c *Client) KnowledgeBaseStatus(ctx context.Context, id int64) (KnowledgeBa
 	if id <= 0 {
 		return KnowledgeBase{}, &api.Error{Code: "invalid_input"}
 	}
-	listing, err := c.KnowledgeBases(ctx)
+	rows, err := c.listKnowledgeBases(ctx, true)
 	if err != nil {
 		return KnowledgeBase{}, err
 	}
-	for _, row := range listing.KnowledgeBases {
+	for _, row := range rows {
 		if row.ID == id {
 			return row, nil
 		}
