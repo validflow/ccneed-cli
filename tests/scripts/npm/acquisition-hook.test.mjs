@@ -173,13 +173,20 @@ test('SessionStart and skill docs enforce kb-discovery-first and cloud HITL hand
   assert.match(skill, /ccneed kb list/);
   assert.match(skill, /优先并推荐 CCNeed 云端 Agent 分析/);
   assert.match(skill, /不能跳过社媒采集直接靠宿主记忆或本地搜索自问自答/);
+  for (const token of ['AskUser', 'ResearchScopeAskUser', 'SelectKBs', 'RequestFileUpload', 'CreateKB', 'AddDataToKB', 'user_feedback', 'user_rejected', '--after-action-id', '--watch']) {
+    assert.ok(skill.includes(token), `SKILL.md missing ${token}`);
+    assert.ok(tasks.includes(token), `references/tasks.md missing ${token}`);
+  }
   assert.match(tasks, /waiting_external/);
+  assert.match(tasks, /planning/);
+  assert.match(tasks, /"answers":\[\.\.\.\]/);
+  assert.doesNotMatch(tasks, /SelectKBs.*modified_input.*user_feedback|在 `SelectKBs` 中可附带/);
   assert.match(tasks, /kb_selection/);
   assert.match(acquisition, /waiting_external/);
   assert.match(acquisition, /threads resources/);
 });
 
-test('tasks get/watch PostToolUse provides fallback guidance for kb_selection, cloud CreateKB, and waiting_external', () => {
+test('tasks get/watch/reply --watch PostToolUse provides structured guidance for all 6 HITL tools and waiting_external', () => {
   const kbSelectionSnapshot = {
     thread_id: '00000000-0000-4000-8000-000000000111',
     turn_id: '00000000-0000-4000-8000-000000000222',
@@ -188,10 +195,54 @@ test('tasks get/watch PostToolUse provides fallback guidance for kb_selection, c
     pending_action: {
       action_id: 'act-select-1',
       action_type: 'kb_selection',
+      tool_name: 'SelectKBs',
       resume_schema: { type: 'object', required: ['decision'] },
       suggested: {
         title: '选择知识库资料',
         resource_refs: [{ kind: 'dataset', kb_id: 42, name: '水胶体敷料社媒评价', is_suggested: true }],
+      },
+    },
+  };
+  const fileUploadByToolName = {
+    thread_id: '00000000-0000-4000-8000-000000000111',
+    turn_id: '00000000-0000-4000-8000-000000000222',
+    status: 'waiting_user',
+    cloud_status: 'paused',
+    pending_action: {
+      action_id: 'act-upload-1',
+      action_type: 'tool_approval',
+      tool_name: 'RequestFileUpload',
+      reason: '请上传竞品功能对比截图',
+      resume_schema: {
+        type: 'object',
+        required: ['decision'],
+        properties: {
+          decision: { type: 'string', enum: ['approved', 'rejected'] },
+          modified_input: {
+            type: 'object',
+            required: ['library_file_ids'],
+            properties: { library_file_ids: { type: 'array' } },
+          },
+        },
+      },
+      suggested: { title: '上传资料', description: '请上传竞品功能对比截图' },
+    },
+  };
+  const fileUploadByType = {
+    ...fileUploadByToolName,
+    pending_action: { action_id: 'act-upload-2', action_type: 'file_upload', reason: '请上传 PDF', resume_schema: { type: 'object' } },
+  };
+  const fileUploadBySchema = {
+    ...fileUploadByToolName,
+    pending_action: {
+      action_id: 'act-upload-3',
+      action_type: 'tool_approval',
+      reason: '请上传表格',
+      resume_schema: {
+        type: 'object',
+        properties: {
+          modified_input: { type: 'object', required: ['library_file_ids'], properties: { library_file_ids: { type: 'array' } } },
+        },
       },
     },
   };
@@ -203,6 +254,7 @@ test('tasks get/watch PostToolUse provides fallback guidance for kb_selection, c
     pending_action: {
       action_id: 'act-create-1',
       action_type: 'tool_approval',
+      tool_name: 'CreateKB',
       resume_schema: { type: 'object', required: ['decision'] },
       suggested: {
         kb_description: '调研水胶体敷料的真实用户评价与选购痛点',
@@ -220,6 +272,20 @@ test('tasks get/watch PostToolUse provides fallback guidance for kb_selection, c
       },
     },
   };
+  const askUserSnapshot = {
+    thread_id: '00000000-0000-4000-8000-000000000111',
+    turn_id: '00000000-0000-4000-8000-000000000222',
+    status: 'waiting_user',
+    cloud_status: 'paused',
+    pending_action: {
+      action_id: 'act-ask-1',
+      action_type: 'ask_user',
+      tool_name: 'ResearchScopeAskUser',
+      reason: '请确认重点分析的区域市场',
+      resume_schema: { type: 'object', required: ['reply'] },
+      suggested: { options: ['北美', '欧洲'] },
+    },
+  };
   const waitingExternalSnapshot = {
     thread_id: '00000000-0000-4000-8000-000000000111',
     turn_id: '00000000-0000-4000-8000-000000000222',
@@ -227,31 +293,89 @@ test('tasks get/watch PostToolUse provides fallback guidance for kb_selection, c
     cloud_status: 'waiting',
   };
 
-  for (const command of ['ccneed tasks get --thread-id t --turn-id r', 'ccneed --no-update-check tasks watch --thread-id t --turn-id r --timeout 60s']) {
+  for (const command of [
+    'ccneed tasks get --thread-id t --turn-id r',
+    'ccneed --no-update-check tasks watch --thread-id t --turn-id r --after-action-id prev-1 --timeout 60s',
+    'ccneed tasks reply --thread-id t --turn-id r --action-id prev-1 --answer-file a.json --watch',
+  ]) {
     const selectionContext = handleHook('codex', { hook_event_name: 'PostToolUse', tool_input: { command }, tool_response: JSON.stringify(kbSelectionSnapshot) }).hookSpecificOutput.additionalContext;
     assert.match(selectionContext, /kb_selection/);
     assert.match(selectionContext, /tasks reply/);
     assert.match(selectionContext, /不得替用户批准/);
+    assert.match(selectionContext, /user_feedback/);
+    assert.match(selectionContext, /user_rejected/);
+
+    for (const uploadSnapshot of [fileUploadByToolName, fileUploadByType, fileUploadBySchema]) {
+      const uploadContext = handleHook('codex', { hook_event_name: 'PostToolUse', tool_input: { command }, tool_response: JSON.stringify(uploadSnapshot) }).hookSpecificOutput.additionalContext;
+      assert.match(uploadContext, /kind: "file_upload"/);
+      assert.match(uploadContext, /ccneed files upload/);
+      assert.match(uploadContext, /ccneed files list/);
+      assert.match(uploadContext, /library_file_ids/);
+      assert.match(uploadContext, /user_feedback/);
+      assert.match(uploadContext, /user_rejected/);
+    }
 
     const createContext = handleHook('codex', { hook_event_name: 'PostToolUse', tool_input: { command }, tool_response: JSON.stringify(createKBSnapshot) }).hookSpecificOutput.additionalContext;
     assert.match(createContext, /小红书/);
     assert.match(createContext, /水胶体敷料/);
     assert.match(createContext, /水胶体敷料 避雷/);
     assert.match(createContext, /tasks reply/);
+    assert.match(createContext, /user_feedback/);
+    assert.match(createContext, /user_rejected/);
     assert.doesNotMatch(createContext, /secret-cloud-token/);
+
+    const askContext = handleHook('codex', { hook_event_name: 'PostToolUse', tool_input: { command }, tool_response: JSON.stringify(askUserSnapshot) }).hookSpecificOutput.additionalContext;
+    assert.match(askContext, /kind: "ask_user"/);
+    assert.match(askContext, /"answers":\[\.\.\.\]/);
+    assert.match(askContext, /user_feedback/);
+    assert.match(askContext, /user_rejected/);
+    assert.match(askContext, /--after-action-id/);
 
     const externalContext = handleHook('codex', { hook_event_name: 'PostToolUse', tool_input: { command }, tool_response: JSON.stringify(waitingExternalSnapshot) }).hookSpecificOutput.additionalContext;
     assert.match(externalContext, /自动绑定/);
     assert.match(externalContext, /不要误判为失败或重开新回合/);
   }
 
+  // Insufficient-credits CreateKB must NOT emit an approval payload template.
+  const insufficientCreateKB = {
+    ...createKBSnapshot,
+    pending_action: {
+      ...createKBSnapshot.pending_action,
+      suggested: { ...createKBSnapshot.pending_action.suggested, status: 'insufficient_credits', balance: 10 },
+    },
+  };
+  const insufficientContext = handleHook('codex', {
+    hook_event_name: 'PostToolUse',
+    tool_input: { command: 'ccneed tasks watch --thread-id t --turn-id r --timeout 60s' },
+    tool_response: JSON.stringify(insufficientCreateKB),
+  }).hookSpecificOutput.additionalContext;
+  assert.match(insufficientContext, /余额不足/);
+  assert.doesNotMatch(insufficientContext, /"decision":"approved"/);
+  assert.match(insufficientContext, /user_feedback/);
+
+  // Stale-action timeout after reply or --after-action-id must NOT re-prompt the already-replied HITL.
+  const staleTimeoutSnapshot = { ...fileUploadByToolName, stop_reason: 'timeout' };
+  for (const command of [
+    'ccneed tasks watch --thread-id t --turn-id r --after-action-id act-upload-1 --timeout 60s',
+    'ccneed tasks reply --thread-id t --turn-id r --action-id act-upload-1 --answer-file a.json --watch',
+  ]) {
+    const staleContext = handleHook('codex', {
+      hook_event_name: 'PostToolUse',
+      tool_input: { command },
+      tool_response: JSON.stringify(staleTimeoutSnapshot),
+    }).hookSpecificOutput.additionalContext;
+    assert.match(staleContext, /请勿重复执行 ccneed tasks reply/);
+    assert.match(staleContext, /--after-action-id act-upload-1/);
+    assert.doesNotMatch(staleContext, /kind: "file_upload"/);
+  }
+
   for (const response of [
     JSON.stringify({ thread_id: 't', turn_id: 'r', status: 'running', cloud_status: 'running' }),
     JSON.stringify({ thread_id: 't', turn_id: 'r', status: 'completed', cloud_status: 'completed', answer: 'done' }),
-    JSON.stringify({ thread_id: 't', turn_id: 'r', status: 'waiting_user', cloud_status: 'paused', pending_action: { action_id: 'a', action_type: 'ask_user', resume_schema: {} } }),
   ]) {
     assert.deepEqual(handleHook('codex', { hook_event_name: 'PostToolUse', tool_input: { command: 'ccneed tasks get --thread-id t --turn-id r' }, tool_response: response }), {});
   }
+  assert.deepEqual(handleHook('codex', { hook_event_name: 'PostToolUse', tool_input: { command: 'ccneed tasks reply --thread-id t --turn-id r --action-id a --answer-file f.json' }, tool_response: JSON.stringify({ thread_id: 't', turn_id: 'r', action_id: 'a', status: 'queued' }) }), {});
   assert.deepEqual(handleHook('codex', { hook_event_name: 'PostToolUse', tool_input: { command: 'ccneed tasks get --help' }, tool_response: JSON.stringify(kbSelectionSnapshot) }), {});
 
   const directory = mkdtempSync(join(tmpdir(), 'ccneed-task-snapshot-'));

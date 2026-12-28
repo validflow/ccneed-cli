@@ -2,12 +2,12 @@
 
 [English](../en/CODE_STYLE.md) · 中文
 
-沿用 usight_agent 的模块化、Google 注释结构、真实行为测试与干净代码原则；Go 语法遵循 [Google Go Style](https://google.github.io/styleguide/go/) 与 gofmt，不机械复制 Python 的格式或继承体系。
+沿用 ccneed-harness 的模块化、Google 注释结构、真实行为测试与干净代码原则；Go 语法遵循 [Google Go Style](https://google.github.io/styleguide/go/) 与 gofmt，不机械复制 Python 的格式或继承体系。
 
 ## 模块与依赖
 
 - 每个包负责一件事；不建立 `utils` 大杂烩、万能 service 或巨型命令文件。
-- 依赖向内：进程入口 → 命令层 → API/资源能力。低层不导入命令层，不导入 Club 或 usight_agent 的运行时。
+- 依赖向内：进程入口 → 命令层 → API/资源能力。低层不导入命令层，不导入 Club 或 ccneed-harness 的运行时。
 - 外部 I/O 通过构造函数注入 HTTP client、输出 writer、凭证存储与 clock；只在确有替换需求的消费方定义小 interface，不给每个结构体创建一个 base interface。
 - 不把登录、HTTP 请求、终端输出和任务状态机写在一个函数里。圈复杂度高于 10 由 lint 拦截；单文件过大、职责混杂由 review 判断。
 - 默认没有后台 daemon、隐式全局状态或自动跨环境回退。

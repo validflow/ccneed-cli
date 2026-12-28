@@ -28,7 +28,7 @@ func TestKBPlatformsAcceptsCommerceCapabilitiesWithoutSocialMediaOrSorts(t *test
 
 func TestKBStatsPreservesDualDomainCommerceFields(t *testing.T) {
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/usight-agent/kbs/7/stats" {
+		if r.URL.Path != "/api/v1/ccneed/kbs/7/stats" {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
 		_, _ = fmt.Fprint(w, `{
@@ -58,7 +58,7 @@ func TestKBExportSupportsDatasetFlagAndMixedZipCSV(t *testing.T) {
 	tmp := t.TempDir()
 	outZip := filepath.Join(tmp, "mixed.zip")
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/usight-agent/kbs/7/export" {
+		if r.URL.Path != "/api/v1/ccneed/kbs/7/export" {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
 		w.Header().Set("Content-Type", "application/zip")
@@ -114,7 +114,7 @@ func TestKBPlanNormalizesStringKeywordsArray(t *testing.T) {
 	}
 	var gotBody map[string]any
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/usight-agent/kbs/plan" {
+		if r.URL.Path != "/api/v1/ccneed/kbs/plan" {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
 		if err := json.NewDecoder(r.Body).Decode(&gotBody); err != nil {
@@ -141,8 +141,8 @@ func TestKBPlanNormalizesStringKeywordsArray(t *testing.T) {
 
 func TestKBWatchStopsOnReadyFailedAndInvalidTimeout(t *testing.T) {
 	codeReady, outReady := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/usight-agent/kbs" {
-			t.Errorf("unexpected path %s", r.URL.Path)
+		if r.URL.Path != "/api/v1/ccneed/kbs" || r.URL.Query().Get("include_deleted") != "true" {
+			t.Errorf("unexpected path %s", r.URL.String())
 		}
 		_, _ = fmt.Fprint(w, `[{"id":42,"name":"Ring KB","platforms":["amazon"],"post_count":100,"published_post_count":100,"active_run_status":null,"active_run_collected_count":0,"can_select":true}]`)
 	}, "kb", "watch", "--kb-id", "42", "--timeout", "5s")
@@ -151,6 +151,9 @@ func TestKBWatchStopsOnReadyFailedAndInvalidTimeout(t *testing.T) {
 	}
 
 	codeFail, outFail := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/ccneed/kbs" || r.URL.Query().Get("include_deleted") != "true" {
+			t.Errorf("unexpected path %s", r.URL.String())
+		}
 		_, _ = fmt.Fprint(w, `[{"id":42,"name":"Ring KB","platforms":["amazon"],"post_count":0,"published_post_count":0,"active_run_status":"failed","active_run_collected_count":0,"can_select":false,"failure_reason":"upstream timeout"}]`)
 	}, "kb", "watch", "--kb-id", "42", "--timeout", "5s")
 	if codeFail != 0 || !strings.Contains(outFail, `"stop_reason":"failed"`) {

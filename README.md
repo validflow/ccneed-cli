@@ -68,6 +68,17 @@ Choose your Agent's identifier in the [installation guide](docs/en/INSTALL.md). 
 
 Complete the native manager steps returned by the installer, then reload your Agent. Some hosts require an in-app import. See the [installation guide](docs/en/INSTALL.md) for compatibility and setup.
 
+### Check for and manage updates
+
+Once installed, check or apply updates directly through `ccneed update`:
+
+```bash
+ccneed update --check
+ccneed update --agent codex
+ccneed update --auto-update on   # or off
+ccneed update --skip 0.1.26
+```
+
 ## Sign in
 
 Use your existing CCNeed account. The CLI opens a website authorization flow; it does not need your password or browser cookies.
@@ -126,6 +137,7 @@ The [Agent Skill](skills/ccneed/SKILL.md) covers the remaining commands, includi
 | ⏱️ Watch collection progress | `ccneed kb watch --kb-id KB_ID` |
 | 📤 Export knowledge-base data (`all`/`social`/`commerce`) | `ccneed kb export --kb-id KB_ID --format csv` |
 | 🚀 Start cloud research | `ccneed run "Your question" --kb-id KB_ID` |
+| 🔄 Check or apply CLI & plugin updates | `ccneed update --agent codex` (`--check`, `--auto-update on\|off`, `--skip VERSION`) |
 
 Use `ccneed <command> --help` for options and required arguments.
 

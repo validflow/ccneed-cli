@@ -75,7 +75,7 @@ func accountReadHandler(t *testing.T, calls *atomic.Int32) http.HandlerFunc {
 		switch r.URL.Path {
 		case "/api/v1/payment/credits":
 			_, _ = fmt.Fprint(w, `{"left_credits":42}`)
-		case "/api/v1/usight-agent/account":
+		case "/api/v1/ccneed/account":
 			_, _ = fmt.Fprint(w, `{"credits":{"left_credits":42,"subscription_credits":null,"subscription_credit_status":"none"},"subscriptions":[]}`)
 		case "/api/v1/payment/credits/list":
 			_, _ = fmt.Fprint(w, `[{"trans_no":"first","credits":-2},{"trans_no":"second","credits":-3}]`)

@@ -9,9 +9,16 @@ import (
 type Action struct {
 	ID        string          `json:"action_id"`
 	Type      string          `json:"action_type"`
+	ToolName  string          `json:"tool_name,omitempty"`
 	Reason    *string         `json:"reason,omitempty"`
 	Schema    json.RawMessage `json:"resume_schema"`
 	Suggested json.RawMessage `json:"suggested,omitempty"`
+}
+
+// TodoItem 是当前回合可选的阶段级规划条目。
+type TodoItem struct {
+	Title  string `json:"title"`
+	Status string `json:"status"`
 }
 
 // Artifact 是当前 manifest 中关联本轮的 finding/report，不承诺历史字节不变。
@@ -55,6 +62,7 @@ type Detail struct {
 	Artifacts             []Artifact   `json:"artifacts"`
 	ArtifactsHasMore      bool         `json:"artifacts_has_more"`
 	Progress              ProgressPage `json:"progress"`
+	Todos                 []TodoItem   `json:"todos,omitempty"`
 	WebURL                string       `json:"web_url,omitempty"`
 }
 

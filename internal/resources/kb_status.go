@@ -55,7 +55,7 @@ func (c *Client) CollectionRun(ctx context.Context, kbID, runID int64) (Collecti
 	if kbID <= 0 || runID <= 0 {
 		return CollectionResult{}, &api.Error{Code: "invalid_input"}
 	}
-	path := fmt.Sprintf("/api/v1/usight-agent/kbs/%d/runs/%d", kbID, runID)
+	path := fmt.Sprintf("/api/v1/ccneed/kbs/%d/runs/%d", kbID, runID)
 	var result CollectionResult
 	if err := c.api.DoJSON(ctx, http.MethodGet, path, nil, nil, &result); err != nil {
 		return CollectionResult{}, err

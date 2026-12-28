@@ -19,6 +19,64 @@ type ReplyResult struct {
 	Status   string `json:"status"`
 }
 
+// ReplyRecovery 保留已排队的回复标识，防止观察或保存快照失败时重复提交回复。
+type ReplyRecovery struct {
+	ThreadID        string `json:"thread_id"`
+	TurnID          string `json:"turn_id"`
+	RepliedActionID string `json:"replied_action_id"`
+	ReplyStatus     string `json:"reply_status"`
+	NextCommand     string `json:"next_command"`
+}
+
+// ReplyWatchError 表示回复已排队但后续观察或快照写入失败，附带安全恢复指引。
+type ReplyWatchError struct {
+	Recovery ReplyRecovery
+	cause    error
+}
+
+// NewReplyWatchError 构造保留已排队回复恢复元数据的包装错误。
+//
+// Args:
+//
+//	threadID: 根会话 UUID。
+//	turnID: 持久化回合 UUID。
+//	actionID: 已成功排队的动作标识。
+//	cause: 后续观察或快照写入失败的安全错误。
+//
+// Returns:
+//
+//	包含恢复指引的包装错误。
+func NewReplyWatchError(threadID, turnID, actionID string, cause error) *ReplyWatchError {
+	return &ReplyWatchError{
+		Recovery: ReplyRecovery{
+			ThreadID:        threadID,
+			TurnID:          turnID,
+			RepliedActionID: actionID,
+			ReplyStatus:     "queued",
+			NextCommand:     "ccneed tasks watch --thread-id " + threadID + " --turn-id " + turnID + " --after-action-id " + actionID,
+		},
+		cause: cause,
+	}
+}
+
+// Error 返回底层安全错误摘要，不暴露凭证或用户输入。
+//
+// Returns:
+//
+//	安全错误摘要。
+func (e *ReplyWatchError) Error() string { return e.cause.Error() }
+
+// Unwrap 保留底层安全错误以便上层识别错误码与取消原因。
+//
+// Returns:
+//
+//	底层安全错误。
+//
+// Errors:
+//
+//	只提供错误链，不执行重试。
+func (e *ReplyWatchError) Unwrap() error { return e.cause }
+
 // ParseAnswer 读取最多 64 KiB 的完整 JSON 对象，原始答案不进入错误说明。
 //
 // Args:
@@ -106,7 +164,7 @@ func (c *Client) Reply(ctx context.Context, threadID, turnID, actionID string, a
 		Status        string `json:"status"`
 		NextTurnIndex int    `json:"next_turn_idx"`
 	}
-	err := c.api.DoJSON(ctx, http.MethodPost, "/api/v1/usight-agent/threads/"+threadID+"/resume", nil, request, &response)
+	err := c.api.DoJSON(ctx, http.MethodPost, "/api/v1/ccneed/threads/"+threadID+"/resume", nil, request, &response)
 	if err != nil {
 		return ReplyResult{}, writeFailure(err)
 	}

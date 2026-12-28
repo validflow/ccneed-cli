@@ -38,7 +38,7 @@ func (c *Client) PlanKnowledgeBase(ctx context.Context, plan map[string]json.Raw
 		return nil, &api.Error{Code: "invalid_input"}
 	}
 	var result map[string]json.RawMessage
-	if err := c.api.DoJSON(ctx, http.MethodPost, "/api/v1/usight-agent/kbs/plan", nil, plan, &result); err != nil {
+	if err := c.api.DoJSON(ctx, http.MethodPost, "/api/v1/ccneed/kbs/plan", nil, plan, &result); err != nil {
 		return nil, err
 	}
 	var status string
@@ -161,7 +161,7 @@ func (c *Client) StartKnowledgeBase(ctx context.Context, plan map[string]json.Ra
 		RequestID string `json:"request_id"`
 	}{token, requestID}
 	var result KBStartResult
-	if err := c.api.DoJSON(ctx, http.MethodPost, "/api/v1/usight-agent/kbs/start", nil, request, &result); err != nil {
+	if err := c.api.DoJSON(ctx, http.MethodPost, "/api/v1/ccneed/kbs/start", nil, request, &result); err != nil {
 		return KBStartResult{}, writeFailure(err)
 	}
 	if result.KBID <= 0 || result.TaskRunID <= 0 || result.Status == "" {

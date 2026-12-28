@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
+	"unicode/utf8"
 
 	"github.com/validflow/ccneed-cli/internal/api"
 )
@@ -129,7 +130,7 @@ func (c *Client) GetPage(ctx context.Context, threadID, turnID string, options P
 		query.Set("after_seq", strconv.FormatInt(options.AfterSeq, 10))
 	}
 	var result Detail
-	endpoint := "/api/v1/usight-agent/threads/" + threadID + "/turns/" + turnID
+	endpoint := "/api/v1/ccneed/threads/" + threadID + "/turns/" + turnID
 	if err := c.api.DoJSON(ctx, http.MethodGet, endpoint, query, nil, &result); err != nil {
 		return Detail{}, err
 	}
@@ -164,7 +165,33 @@ func validDetail(result Detail, threadID, turnID string) bool {
 	if !validState(result) {
 		return false
 	}
-	return validArtifacts(result.Artifacts) && validProgress(result.Progress)
+	return validArtifacts(result.Artifacts) && validProgress(result.Progress) && validTodos(result.Todos)
+}
+
+// validTodos 校验可选的阶段级规划列表，缺省为空时保持向后兼容。
+//
+// Args:
+//
+//	todos: 服务端可选返回的规划条目列表。
+//
+// Returns:
+//
+//	列表为空或每项内容与状态均合法时为真。
+func validTodos(todos []TodoItem) bool {
+	if len(todos) > 200 {
+		return false
+	}
+	for _, item := range todos {
+		if item.Title == "" || utf8.RuneCountInString(item.Title) > 200 {
+			return false
+		}
+		switch item.Status {
+		case "pending", "in_progress", "done", "skipped", "completed", "cancelled":
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // validProgress accepts only a bounded, ordered public milestone page.
@@ -205,12 +232,12 @@ func validProgressEvent(event ProgressEvent) bool {
 		return false
 	}
 	switch event.Stage {
-	case "knowledge_base", "data_collection", "analysis", "report", "research", "work":
+	case "knowledge_base", "data_collection", "analysis", "report", "research", "planning", "work":
 	default:
 		return false
 	}
 	switch event.State {
-	case "started", "completed", "failed", "waiting_user":
+	case "started", "completed", "failed", "waiting_user", "waiting_external", "waiting_for_external_task":
 		return true
 	default:
 		return false
@@ -292,7 +319,7 @@ func validCloudStatus(status, cloud string) bool {
 //
 //	动作与回答 schema 结构有效时为真。
 func validAction(action *Action) bool {
-	if action == nil || action.ID == "" || len(action.ID) > 200 || action.Type == "" {
+	if action == nil || action.ID == "" || len(action.ID) > 200 || action.Type == "" || len(action.ToolName) > 200 {
 		return false
 	}
 	var schema map[string]json.RawMessage

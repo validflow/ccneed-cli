@@ -115,7 +115,7 @@ func (c *Client) Overview(ctx context.Context) (Overview, error) {
 		} `json:"credits"`
 		Subscriptions []Subscription `json:"subscriptions"`
 	}
-	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/usight-agent/account", nil, nil, &response); err != nil {
+	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/ccneed/account", nil, nil, &response); err != nil {
 		return Overview{}, err
 	}
 	snapshot := response.Credits

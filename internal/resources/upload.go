@@ -113,7 +113,7 @@ func (c *Client) Upload(ctx context.Context, source *UploadSource) (UserFile, er
 		return UserFile{}, &api.Error{Code: "invalid_file"}
 	}
 	var result UserFile
-	err := c.api.UploadJSON(ctx, "/api/v1/usight-agent/library/files", source.Name, source.ContentType, io.LimitReader(source.file, source.Size+1), &result)
+	err := c.api.UploadJSON(ctx, "/api/v1/ccneed/library/files", source.Name, source.ContentType, io.LimitReader(source.file, source.Size+1), &result)
 	if err != nil {
 		return UserFile{}, writeFailure(err)
 	}

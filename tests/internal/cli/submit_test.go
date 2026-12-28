@@ -45,11 +45,11 @@ func TestRunStartsConversationWithFirstMessageAndBoundResources(t *testing.T) {
 	var createCalls, turnCalls atomic.Int32
 	run := submitRunner(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/v1/usight-agent/threads":
+		case "/api/v1/ccneed/threads":
 			createCalls.Add(1)
 			checkInitialBinding(t, r)
 			_, _ = fmt.Fprintf(w, `{"thread_id":%q,"kb_ids":[7],"library_file_ids":[%q],"metadata_version":"0","resource_window_state":"initial","title":null}`, taskThread, taskTurn)
-		case "/api/v1/usight-agent/threads/" + taskThread + "/turns":
+		case "/api/v1/ccneed/threads/" + taskThread + "/turns":
 			turnCalls.Add(1)
 			_, _ = fmt.Fprintf(w, `{"thread_id":%q,"turn_id":%q,"conversation_turn_idx":1,"status":"pending","existing":false}`, taskThread, taskTurn)
 		default:
@@ -66,11 +66,11 @@ func TestRunStartsWithoutResourcesAndContinuesSameConversation(t *testing.T) {
 	var createCalls, turnCalls atomic.Int32
 	run := submitRunner(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/v1/usight-agent/threads":
+		case "/api/v1/ccneed/threads":
 			createCalls.Add(1)
 			checkEmptyInitialResources(t, r)
 			_, _ = fmt.Fprintf(w, `{"thread_id":%q,"kb_ids":[],"library_file_ids":[],"metadata_version":"0","resource_window_state":"initial"}`, taskThread)
-		case "/api/v1/usight-agent/threads/" + taskThread + "/turns":
+		case "/api/v1/ccneed/threads/" + taskThread + "/turns":
 			turn := turnCalls.Add(1)
 			checkContinuingTurn(t, r, turn)
 			_, _ = fmt.Fprintf(w, `{"thread_id":%q,"turn_id":%q,"conversation_turn_idx":%d,"status":"pending","existing":false}`, taskThread, taskTurn, turn)
@@ -124,12 +124,12 @@ func TestRunReclaimsEmptyConversationAfterDefiniteTurnRejection(t *testing.T) {
 	var deleted atomic.Int32
 	run := submitRunner(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
-		case "POST /api/v1/usight-agent/threads":
+		case "POST /api/v1/ccneed/threads":
 			_, _ = fmt.Fprintf(w, `{"thread_id":%q,"kb_ids":[],"library_file_ids":[],"metadata_version":"0","resource_window_state":"initial"}`, taskThread)
-		case "POST /api/v1/usight-agent/threads/" + taskThread + "/turns":
+		case "POST /api/v1/ccneed/threads/" + taskThread + "/turns":
 			w.WriteHeader(http.StatusPaymentRequired)
 			_, _ = fmt.Fprint(w, `{"detail":{"code":"insufficient_credits"}}`)
-		case "DELETE /api/v1/usight-agent/threads/" + taskThread:
+		case "DELETE /api/v1/ccneed/threads/" + taskThread:
 			if r.URL.Query().Get("only_if_empty") != "true" {
 				t.Errorf("cleanup is not guarded: %s", r.URL)
 			}
@@ -150,7 +150,7 @@ func TestRunDoesNotDeleteConversationWhenTurnAcceptanceIsUnknown(t *testing.T) {
 	run := submitRunner(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodPost:
-			if r.URL.Path == "/api/v1/usight-agent/threads" {
+			if r.URL.Path == "/api/v1/ccneed/threads" {
 				_, _ = fmt.Fprintf(w, `{"thread_id":%q,"kb_ids":[],"library_file_ids":[],"metadata_version":"0","resource_window_state":"initial"}`, taskThread)
 				return
 			}
@@ -200,7 +200,7 @@ func TestRunSubmitsOneTurnAndReturnsPublicAcknowledgement(t *testing.T) {
 // checkSubmitBody 校验真实 POST 的原始会话、幂等标识和输入，不模拟客户端。
 func checkSubmitBody(t *testing.T, r *http.Request, requestID string) {
 	t.Helper()
-	if r.Method != "POST" || r.URL.Path != "/api/v1/usight-agent/threads/"+taskThread+"/turns" {
+	if r.Method != "POST" || r.URL.Path != "/api/v1/ccneed/threads/"+taskThread+"/turns" {
 		t.Errorf("unexpected request %s %s", r.Method, r.URL)
 	}
 	var body struct {

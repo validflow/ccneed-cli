@@ -13,8 +13,83 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  detect:
+    name: Detect Changed Paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code_changed: ${{ steps.filter.outputs.code_changed }}
+    steps:
+      - name: Classify PR vs push changes
+        id: filter
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != "pull_request" ] || [ -z "$PR_NUMBER" ]; then
+            echo "code_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! files="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[].filename')"; then
+            echo "Failed to list PR files; defaulting to full checks." >&2
+            echo "code_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          code_changed="false"
+          while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            if [[ "$path" =~ ^docs/(en|zh)/CHANGELOG\.md$ ]]; then
+              code_changed="true"
+              break
+            fi
+            if [[ ! "$path" =~ ^(docs/.*\.md$|README(\.zh)?\.md$|CONTRIBUTING\.md$|SECURITY\.md$|CLAUDE\.md$|AGENTS\.md$|\.github/REVIEW\.md$|\.editorconfig$|\.gitignore$) ]]; then
+              code_changed="true"
+              break
+            fi
+          done <<< "$files"
+          echo "code_changed=${code_changed}" >> "$GITHUB_OUTPUT"
+
+  secret-scan:
+    name: Secret Scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run pinned gitleaks on PR / push commit range
+        shell: bash
+        env:
+          GITLEAKS_VERSION: "8.24.2"
+          GITLEAKS_SHA256: "fa0500f6b7e41d28791ebc680f5dd9899cd42b58629218a5f041efa899151a8e"
+          BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+          BEFORE_SHA: ${{ github.event.before || '' }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          tarball="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o "$tarball"
+          echo "${GITLEAKS_SHA256}  ${tarball}" | sha256sum -c -
+          tar -xzf "$tarball" -C "$RUNNER_TEMP" gitleaks
+          if [ -n "$BASE_SHA" ]; then
+            "$RUNNER_TEMP/gitleaks" git --config=.gitleaks.toml --log-opts="${BASE_SHA}..${HEAD_SHA}" --no-banner --redact --verbose
+          elif [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            "$RUNNER_TEMP/gitleaks" git --config=.gitleaks.toml --log-opts="${BEFORE_SHA}..${HEAD_SHA}" --no-banner --redact --verbose
+          else
+            "$RUNNER_TEMP/gitleaks" git --config=.gitleaks.toml --log-opts="-n 1" --no-banner --redact --verbose
+          fi
+
   platform:
     name: platform (${{ matrix.os }})
+    needs: detect
+    if: needs.detect.outputs.code_changed == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -28,7 +103,7 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: '1.27.1'
-          cache: false
+          cache: true
       - name: Test and build
         shell: bash
         run: |
@@ -36,6 +111,8 @@ jobs:
           go build ./...
 
   checks:
+    needs: detect
+    if: needs.detect.outputs.code_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -45,31 +122,57 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: '1.27.1'
-          cache: false
+          cache: true
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '22'
+          node-version: '24'
       - name: Install locked installer dependencies without downloading release binaries
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Release and installer behavioral regression tests
         run: npm test
+      - name: Release manifest and changelog parity check
+        run: node scripts/release/preflight.mjs --check-only
       - name: Validate workflow syntax and expressions
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -config-file scripts/cx-review/actionlint.yml
       - name: Deterministic quality gate
         run: bash scripts/check.sh
-      - name: Race detector
-        run: go test -race -count=1 ./...
+      - name: Cross-platform compilation check
+        shell: bash
+        run: |
+          set -euo pipefail
+          GOOS=linux GOARCH=amd64 go build ./...
+          GOOS=darwin GOARCH=arm64 go build ./...
+          GOOS=windows GOARCH=amd64 go build ./...
+      - name: Race detector and atomic coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -coverpkg=./... -coverprofile=coverage.out -covermode=atomic ./...
+          go tool cover -func=coverage.out | tail -n 1
 
   quality:
     if: always()
-    needs: [platform, checks]
+    needs: [detect, secret-scan, platform, checks]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Require all gates
         timeout-minutes: 2
+        shell: bash
         env:
+          DETECT_RESULT: ${{ needs.detect.result }}
+          CODE_CHANGED: ${{ needs.detect.outputs.code_changed }}
+          SECRET_SCAN_RESULT: ${{ needs.secret-scan.result }}
           PLATFORM_RESULT: ${{ needs.platform.result }}
           CHECKS_RESULT: ${{ needs.checks.result }}
         run: |
-          test "$PLATFORM_RESULT" = success
-          test "$CHECKS_RESULT" = success
+          set -euo pipefail
+          test "$DETECT_RESULT" = success
+          test "$SECRET_SCAN_RESULT" = success
+          if [ "$CODE_CHANGED" = "true" ]; then
+            test "$PLATFORM_RESULT" = success
+            test "$CHECKS_RESULT" = success
+          else
+            [[ "$PLATFORM_RESULT" = "success" || "$PLATFORM_RESULT" = "skipped" ]]
+            [[ "$CHECKS_RESULT" = "success" || "$CHECKS_RESULT" = "skipped" ]]
+          fi

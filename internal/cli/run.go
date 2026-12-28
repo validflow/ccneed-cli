@@ -30,8 +30,9 @@ func Run(ctx context.Context, args []string, options Options) int {
 				Message string `json:"message"`
 				Status  int    `json:"http_status,omitempty"`
 			} `json:"error"`
-			Recovery *tasks.Recovery  `json:"recovery,omitempty"`
-			Upgrade  *api.UpgradeInfo `json:"upgrade,omitempty"`
+			Recovery      *tasks.Recovery      `json:"recovery,omitempty"`
+			ReplyRecovery *tasks.ReplyRecovery `json:"reply_recovery,omitempty"`
+			Upgrade       *api.UpgradeInfo     `json:"upgrade,omitempty"`
 		}{}
 		response.Error.Code = "command_failed"
 		response.Error.Message = "Command failed. Run ccneed --help for available commands."
@@ -48,6 +49,11 @@ func Run(ctx context.Context, args []string, options Options) int {
 		var submission *tasks.SubmissionError
 		if errors.As(err, &submission) {
 			response.Recovery = &submission.Recovery
+		}
+		var replyWatch *tasks.ReplyWatchError
+		if errors.As(err, &replyWatch) {
+			response.ReplyRecovery = &replyWatch.Recovery
+			response.Error.Message = "Reply was already queued, but follow-up watch failed. Do not retry tasks reply; run reply_recovery.next_command."
 		}
 		if response.Error.Code == "acceptance_unknown" {
 			response.Error.Message = "Acceptance is unknown. Do not submit a new request; reuse the original identifiers to recover."

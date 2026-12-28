@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { compareVersions, validateManifest } from './version.mjs';
+import { extractChangelogSection } from './preflight.mjs';
 import { verifyArtifacts } from './artifacts.mjs';
 import { githubAPI, ensureTag } from './tag.mjs';
 import { assertAssetMatches, uploadReleaseAsset } from './release-assets.mjs';
@@ -123,7 +124,7 @@ function assertReleaseIdentity(release, identity, sha) {
  * Errors:
  *   已有文件不一致、公开 Release 缺文件或 GH 请求失败时返回异常。
  */
-export async function publishGitHub(identity, sha, out, names, { api = githubAPI(process.env.GH_TOKEN), upload = (id, name, file) => uploadReleaseAsset(process.env.GH_TOKEN, id, name, file) } = {}) {
+export async function publishGitHub(identity, sha, out, names, { api = githubAPI(process.env.GH_TOKEN), upload = (id, name, file) => uploadReleaseAsset(process.env.GH_TOKEN, id, name, file), changelogPath = 'docs/en/CHANGELOG.md' } = {}) {
   let release = await findRelease(api, identity.tag);
   if (release) assertReleaseIdentity(release, identity, sha);
   await ensureTag(api, identity.tag, sha);
@@ -132,7 +133,7 @@ export async function publishGitHub(identity, sha, out, names, { api = githubAPI
       tag_name: identity.tag,
       target_commitish: sha,
       name: identity.tag,
-      body: readFileSync('docs/en/CHANGELOG.md', 'utf8'),
+      body: extractChangelogSection(readFileSync(changelogPath, 'utf8'), identity.version),
       draft: true,
       prerelease: identity.channel !== 'latest',
     }, [201, 422]);

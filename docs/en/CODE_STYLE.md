@@ -7,7 +7,7 @@ Follow the repository's modularity, Google-style documentation, real-behavior te
 ## Modules and dependencies
 
 - Give each package one responsibility. Avoid catch-all `utils`, universal services, and oversized command files.
-- Keep dependencies inward-facing: process entry point → commands → API/resource capabilities. Lower layers must not import the command layer or Club/`usight_agent` runtime.
+- Keep dependencies inward-facing: process entry point → commands → API/resource capabilities. Lower layers must not import the command layer or Club/`ccneed-harness` runtime.
 - Inject external I/O boundaries such as HTTP clients, output writers, credential stores, and clocks when needed. Define small interfaces at actual consumers; do not create a base interface for every type.
 - Keep login, HTTP, terminal output, and task state handling separate. Lint rejects cyclomatic complexity above 10; review also checks file size and responsibility.
 - Do not add a background daemon, implicit global state, or automatic fallback between environments.

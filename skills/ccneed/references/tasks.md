@@ -52,11 +52,14 @@ ccneed requests list --thread-id THREAD_UUID
 ```bash
 ccneed tasks get --thread-id THREAD_UUID --turn-id TURN_UUID
 ccneed tasks watch --thread-id THREAD_UUID --turn-id TURN_UUID --timeout 60s
+ccneed tasks watch --thread-id THREAD_UUID --turn-id TURN_UUID --after-action-id ACTION_ID --timeout 60s
 ```
 
-两者返回目标回合的 `status`、`cloud_status`、公开 `answer`、`answer_truncated`、`pending_action`、`artifacts`、`artifacts_has_more`、`progress` 和 `web_url`，并保留会话/回合标识。`watch` 额外返回 `stop_reason`。`web_url` 是当前登录环境中这个会话的网页入口；用户想仔细查看完整分析过程时，优先建议打开这个链接。
+两者返回目标回合的 `status`、`cloud_status`、公开 `answer`、`answer_truncated`、`pending_action`（含可选 `tool_name`）、`artifacts`、`artifacts_has_more`、`progress`、可选 `todos`（阶段级规划列表）和 `web_url`，并保留会话/回合标识。`watch` 额外返回 `stop_reason`。`web_url` 是当前登录环境中这个会话的网页入口；用户想仔细查看完整分析过程时，优先建议打开这个链接。
 
-`progress.events` 只含本轮的安全里程碑（`seq`、时间、阶段、状态、固定摘要），不含原始工具输入输出、知识库正文或思维链。`get` 默认返回最近 20 条，按 `seq` 升序展示；如需从首条顺序读取，用 `--after-seq 0`；需要更多历史时，用返回的 `next_before_seq` 继续向前翻页；只要新增进度时，记住最新的 `next_after_seq`，稍后再查询。两个游标不能同时使用，`--limit` 范围 1–100：
+`--after-action-id ACTION_ID` 用于连续多轮 HITL 场景：提交 `tasks reply` 后若云端尚未完成状态切换，轮询到仍是 `status: "waiting_user"` 且 `pending_action.action_id == ACTION_ID` 的旧快照时会继续等待，直到切换为下一动作、外部等待或终态（或到达 `--timeout`）。
+
+`progress.events` 只含本轮的安全里程碑（`seq`、时间、阶段含 `knowledge_base` / `data_collection` / `analysis` / `report` / `research` / `planning` / `work`、状态含 `started` / `completed` / `failed` / `waiting_user` / `waiting_external`、固定摘要），不含原始工具输入输出、知识库正文或思维链。`get` 默认返回最近 20 条，按 `seq` 升序展示；如需从首条顺序读取，用 `--after-seq 0`；需要更多历史时，用返回的 `next_before_seq` 继续向前翻页；只要新增进度时，记住最新的 `next_after_seq`，稍后再查询。两个游标不能同时使用，`--limit` 范围 1–100：
 
 ```bash
 ccneed tasks get --thread-id THREAD_UUID --turn-id TURN_UUID --limit 20
@@ -68,33 +71,60 @@ ccneed tasks get --thread-id THREAD_UUID --turn-id TURN_UUID --after-seq 140
 没有新增事件时，`progress.events` 可以为空；仍以同一响应的 `status`、`pending_action` 和产出判断任务当前状态，不把空事件误认为完成。`after-seq` 返回空页时保留原游标，下次继续查；多轮会话先用 `tasks list --thread-id` 选定 `turn_id`，不要跨轮复用游标。`watch` 返回截止时最近的一页进度，不是持续向宿主 Agent 推送的事件流。
 
 - `waiting_user`：立即把待确认项交给用户，不继续等待。
-- `waiting_external`（`cloud_status: waiting`）：表示云端正在等待外部任务（例如已确认的社媒数据采集与入库）。完成后云端会自动绑定知识库并继续同一回合分析，不是失败也不是卡死；不要重开新回合，继续有界 `tasks watch` / `tasks get` 观察即可。
+- `waiting_external`（`cloud_status: waiting`）：表示云端正在等待外部任务（例如已确认的社媒/电商数据采集与入库）。完成后云端会自动绑定知识库并继续同一回合分析，不是失败也不是卡死；不要重开新回合（此时提交新回合可能返回 `409 external_wait_active`），继续有界 `tasks watch` / `tasks get` 观察即可。
 - `completed`：交付这一轮的公开回答与关联产出；`answer_truncated` 为真时不能声称回答完整。
 - `failed`、`cancelled`、`interrupted`：说明实际状态，不声称已完成，也不自动重新提交。
 - `stop_reason: timeout`：只停止本地观察，不取消云端任务；稍后仍查同一回合。首次查询未得到快照时状态可能是 `unknown`，不能猜成正在运行或完成。
 
 `watch` 默认 60 秒，期限范围 1 秒至 10 分钟；不是后台 daemon，也不是用户确认轮询。退出码 0 不表示云端任务成功，必须检查返回状态。此接口不展示隐藏推理、原始工具循环或整段对话全文。
 
-## 通用 HITL 回答
+## 通用 HITL 回答（全部 6 类工具）
 
-`pending_action` 包含 `action_id`、`action_type`、`resume_schema`，以及可选 `reason`、`suggested`。向用户说明问题/选项、影响和所需参数，按实际 schema 收集选择；建议值不等于用户同意。不要假设每种 action 都只有一个 `approved` 字段。
+`pending_action` 包含 `action_id`、`action_type`、可选 `tool_name`、`resume_schema`，以及可选 `reason`、`suggested`。向用户说明问题/选项、影响和所需参数，按实际 schema 收集选择；建议值不等于用户同意。不要假设每种 action 都只有一个 `approved` 字段。
 
-例如 AskUser 返回 `reason: 用户想研究的“苹果”具体指哪一个？` 和 `suggested.options: [苹果公司, 水果苹果]` 时，先把这两个选项发给用户，结束当前回复并等待。用户说“苹果公司，我想研究 iPhone 18”后，若 `resume_schema` 要求 `reply` 字符串，就把这段完整原话放入 `{"reply":"苹果公司，我想研究 iPhone 18"}`；不要只取选项、替用户挑选，或把 HITL 回答另发成 `ccneed run`。
+| 云端 HITL 工具 | `action_type` / 识别方式 | 宿主展示与准备 | 典型 `answer.json` 载荷 |
+| --- | --- | --- | --- |
+| `AskUser` | `ask_user` | 原样展示 `reason` 与 `suggested.options`，不替用户挑选 | `{"reply":"<用户完整回答>"}` 或 `{"answers":[...]}` |
+| `ResearchScopeAskUser` | `ask_user` | 原样展示研究范围问题与候选项，完整保留用户补充说明 | `{"answers":[...],"reply":"<补充说明>"}` 或 `{"reply":"..."}` |
+| `SelectKBs` | `kb_selection` | 读取 `suggested.resource_refs`（名称、平台、条数、`is_suggested`）；缺名称时先只读 `kb list` / `files list` | 批准 `{"decision":"approved","modified_input":{"kb_ids":[...],"library_file_ids":[...]}}`；拒绝 `{"decision":"rejected"}` |
+| `RequestFileUpload` | `action_type: "tool_approval"` 且 `tool_name: "RequestFileUpload"`（兼容 `file_upload` 或 schema 要求 `modified_input.library_file_ids`） | 说明缺失材料及原因；用户提供文件后用 `ccneed files upload <path>` 上传或 `ccneed files list` 查看已有文件，获取真实 `library_file_id` | 批准 `{"decision":"approved","modified_input":{"library_file_ids":["<FILE_UUID>"]}}`；拒绝 `{"decision":"rejected"}` |
+| `CreateKB` | `tool_approval` | 按[采集说明](acquisition.md)完整展示研究需求、平台、关键词、配额、预扣积分与余额 | 批准 `{"decision":"approved"}`（按需附 `modified_input`）；拒绝 `{"decision":"rejected"}` |
+| `AddDataToKB` | `tool_approval` | 同 `CreateKB`，明确说明补充采集的目标知识库、新增配额与预扣积分 | 批准 `{"decision":"approved"}`（按需附 `modified_input`）；拒绝 `{"decision":"rejected"}` |
 
-当 `pending_action.action_type` 为 `kb_selection`（云端选择/绑定已有知识库与文件）时：
+### 自由文本反馈（`user_feedback` / `user_rejected`）
+
+当用户不直接点选批准/拒绝，而是给出自由文本修改意见、补充说明或明确拒绝原因时，上述 HITL 均支持结构化反馈载荷（仍以当前 `resume_schema` 与服务端行为为准）：
+
+- 自由文本反馈 / 调整需求：`{"response_kind":"user_feedback","reply":"<用户原话>"}`（仅在 `RequestFileUpload` 中若用户同时上传了文件，可附带 `"modified_input":{"library_file_ids":["<FILE_UUID>"]}`）。
+- 带原因拒绝 / 取消：`{"response_kind":"user_rejected","reply":"<拒绝说明>"}`（或按 schema 使用 `{"decision":"rejected"}`）。
+
+例如 `AskUser` 返回 `reason: 用户想研究的“苹果”具体指哪一个？` 和 `suggested.options: [苹果公司, 水果苹果]` 时，先把这两个选项发给用户，结束当前回复并等待。用户说“苹果公司，我想研究 iPhone 18”后，若 `resume_schema` 要求 `reply` 字符串，就把这段完整原话放入 `{"reply":"苹果公司，我想研究 iPhone 18"}`；不要只取选项、替用户挑选，或把 HITL 回答另发成 `ccneed run`。
+
+当 `pending_action` 为 `SelectKBs`（`kb_selection`）时：
 - 直接读取 `pending_action.suggested.resource_refs` 中服务端返回的实时名称（`name` / `display_name`）、平台、已发布条数、可用状态与推荐标记（`is_suggested`）；仅当连接旧版服务端导致条目缺少名称时，才先调用只读 `ccneed kb list` 和 `ccneed files list` 补齐名称后再展示。
-- 清楚列出云端预勾选的推荐项及其他可用资料，同时说明用户既可确认或调整选择，也可拒绝已有资料以改由云端发起新建社媒采集。
-- 等待用户明确决定后，严格按当前 `resume_schema` 提交 `tasks reply`（例如批准并提交 `{"decision":"approved","modified_input":{"kb_ids":[...],"library_file_ids":[...]}}`，或拒绝时提交 `{"decision":"rejected"}`）；不得替用户批准。
+- 清楚列出云端预勾选的推荐项及其他可用资料，同时说明用户既可确认或调整选择，也可拒绝已有资料以改由云端发起新建采集，或直接回复文字意见。
+- 等待用户明确决定后，严格按当前 `resume_schema` 提交 `tasks reply`；不得替用户批准。
 
-其他 action 仍以它们各自的 schema 为准。
+当 `pending_action` 为 `RequestFileUpload`（`file_upload`）时：
+- 先说明云端缺少哪份私有材料与原因，不编造文件 ID、不猜文件内容、不替用户批准。
+- 用户提供本地文件后执行 `ccneed files upload <path>`（或 `ccneed files list` 查看已有文件），拿到真实的 `library_file_id` UUID 后再提交 `{"decision":"approved","modified_input":{"library_file_ids":["<FILE_UUID>"]}}`；若服务端返回 `409 upload_file_unavailable`，说明文件状态已变化，重新用 `ccneed files list` / `files upload` 确认后再提交。
 
-用户确认后，把满足当前 `resume_schema` 的 JSON 对象写入普通文件（不超过 64 KiB），再提交：
+### 提交回答与连续多轮 HITL 观察
+
+用户确认后，把满足当前 `resume_schema` 的 JSON 对象写入普通文件（不超过 64 KiB），提交回答；推荐直接加 `--watch` 在单次命令中排队并跨过当前 `action_id` 等待下一动作或完成：
+
+```bash
+ccneed tasks reply --thread-id THREAD_UUID --turn-id TURN_UUID --action-id ACTION_ID --answer-file ./answer.json --watch --timeout 60s
+```
+
+也可分步执行，先排队再带 `--after-action-id` 观察：
 
 ```bash
 ccneed tasks reply --thread-id THREAD_UUID --turn-id TURN_UUID --action-id ACTION_ID --answer-file ./answer.json
+ccneed tasks watch --thread-id THREAD_UUID --turn-id TURN_UUID --after-action-id ACTION_ID --timeout 60s
 ```
 
-`status: queued` 只表示恢复请求排队，之后继续 `get/watch` 同一回合，不开启新回合。接收未知先查询，不自动重发；action 已过期、被其他客户端回答或状态改变时重新读取快照，不套用旧选择。schema 错误只修正答案，不绕过用户确认。
+未加 `--watch` 时，`status: queued` 只表示恢复请求排队，之后继续 `tasks watch --after-action-id ACTION_ID` 观察同一回合，不开启新回合。加 `--watch` 时返回 `WatchResult`（Kimi 可配合 `--output` 写入新路径保留完整快照）；若回复已排队但后续观察失败，错误 JSON 会附带 `reply_recovery`（含 `replied_action_id` 与 `next_command`），按 `next_command` 继续 `tasks watch` 即可，切勿重发 `tasks reply`。接收未知先查询，不自动重发；服务端返回 `409 action_stale` 表示该 action 已过期、被其他客户端回答或状态已改变，应重新 `tasks get` 读取最新快照，不套用旧选择；`409 external_wait_active` 表示外部采集等待中，继续 `tasks watch` 同一回合即可。schema 错误只修正答案，不绕过用户确认。
 
 若原任务明确要求确认后只复述选择，回合完成后不能声称已执行用户后来提到的研究；需要新的实际研究任务时，向用户说明当前结果，并在用户明确委托后再提交下一回合。
 
