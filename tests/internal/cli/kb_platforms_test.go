@@ -19,7 +19,7 @@ func TestKBPlatformsReadsCurrentServerListWithoutLocalPlatformEnum(t *testing.T)
 	var calls atomic.Int32
 	code, output := runTaskCommand(t, func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/insightflow/available-platforms" || r.URL.RawQuery != "include_profiles=true" {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/collection/platforms" || r.URL.RawQuery != "include_profiles=true" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL)
 		}
 		if r.Header.Get("Authorization") != "Bearer test-only-value" || r.ContentLength > 0 {
