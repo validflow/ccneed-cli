@@ -147,6 +147,15 @@ func (c *Client) GetPage(ctx context.Context, threadID, turnID string, options P
 	return result, nil
 }
 
+// threadWebURL 构造指定会话对应的规范工作台网页地址。
+//
+// Args:
+//
+//	threadID: 根会话 UUID。
+//
+// Returns:
+//
+//	指向 `/app/threads/<threadID>` 的完整 URL。
 func (c *Client) threadWebURL(threadID string) string {
 	return c.api.Origin() + "/app/threads/" + threadID
 }
