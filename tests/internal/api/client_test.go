@@ -20,7 +20,7 @@ func TestClientJSONRequest(t *testing.T) {
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/ccneed/threads" || r.URL.Query().Get("view") != "active" {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/threads" || r.URL.Query().Get("view") != "active" {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL)
 		}
 		if r.Header.Get("Authorization") != "Bearer test-only-value" || r.Header.Get("Content-Type") != "application/json" {
@@ -38,7 +38,7 @@ func TestClientJSONRequest(t *testing.T) {
 	var result struct {
 		ThreadID string `json:"thread_id"`
 	}
-	err = client.DoJSON(context.Background(), http.MethodPost, "/api/v1/ccneed/threads", url.Values{"view": {"active"}}, map[string]string{"title": "Example"}, &result)
+	err = client.DoJSON(context.Background(), http.MethodPost, "/api/v1/threads", url.Values{"view": {"active"}}, map[string]string{"title": "Example"}, &result)
 	if err != nil || result.ThreadID != "thread-one" || calls.Load() != 1 {
 		t.Fatalf("result=%+v error=%v calls=%d", result, err, calls.Load())
 	}
@@ -145,7 +145,7 @@ func TestClientPreservesAllowlistedTurnConflictCodesOnly(t *testing.T) {
 	}{
 		{
 			name:     "turns external_wait_active via detail.code",
-			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/turns",
+			endpoint: "/api/v1/threads/00000000-0000-0000-0000-000000000111/turns",
 			status:   http.StatusConflict,
 			body:     `{"detail":{"code":"external_wait_active","message":"private wait metadata"}}`,
 			wantCode: "external_wait_active",
@@ -153,21 +153,21 @@ func TestClientPreservesAllowlistedTurnConflictCodesOnly(t *testing.T) {
 		},
 		{
 			name:     "resume action_stale via string detail",
-			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/resume",
+			endpoint: "/api/v1/threads/00000000-0000-0000-0000-000000000111/resume",
 			status:   http.StatusConflict,
 			body:     `{"detail":"action_stale"}`,
 			wantCode: "action_stale",
 		},
 		{
 			name:     "resume action_stale via detail.code",
-			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/resume",
+			endpoint: "/api/v1/threads/00000000-0000-0000-0000-000000000111/resume",
 			status:   http.StatusConflict,
 			body:     `{"detail":{"code":"action_stale"}}`,
 			wantCode: "action_stale",
 		},
 		{
 			name:     "resume upload_file_unavailable via detail.code",
-			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/resume",
+			endpoint: "/api/v1/threads/00000000-0000-0000-0000-000000000111/resume",
 			status:   http.StatusConflict,
 			body:     `{"detail":{"code":"upload_file_unavailable","message":"secret-file-name"}}`,
 			wantCode: "upload_file_unavailable",
@@ -175,14 +175,14 @@ func TestClientPreservesAllowlistedTurnConflictCodesOnly(t *testing.T) {
 		},
 		{
 			name:     "resume upload_file_unavailable via detail.reason_code",
-			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/resume",
+			endpoint: "/api/v1/threads/00000000-0000-0000-0000-000000000111/resume",
 			status:   http.StatusConflict,
 			body:     `{"detail":{"reason_code":"upload_file_unavailable"}}`,
 			wantCode: "upload_file_unavailable",
 		},
 		{
 			name:     "untrusted string detail falls back to conflict",
-			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/resume",
+			endpoint: "/api/v1/threads/00000000-0000-0000-0000-000000000111/resume",
 			status:   http.StatusConflict,
 			body:     `{"detail":"untrusted_server_error"}`,
 			wantCode: "conflict",
@@ -190,7 +190,7 @@ func TestClientPreservesAllowlistedTurnConflictCodesOnly(t *testing.T) {
 		},
 		{
 			name:     "untrusted object detail.code falls back to conflict",
-			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/turns",
+			endpoint: "/api/v1/threads/00000000-0000-0000-0000-000000000111/turns",
 			status:   http.StatusConflict,
 			body:     `{"detail":{"code":"arbitrary_internal_code"}}`,
 			wantCode: "conflict",
@@ -198,21 +198,21 @@ func TestClientPreservesAllowlistedTurnConflictCodesOnly(t *testing.T) {
 		},
 		{
 			name:     "malformed 409 body falls back to conflict",
-			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/resume",
+			endpoint: "/api/v1/threads/00000000-0000-0000-0000-000000000111/resume",
 			status:   http.StatusConflict,
 			body:     `not-json`,
 			wantCode: "conflict",
 		},
 		{
 			name:     "non-409 does not map turn conflict codes",
-			endpoint: "/api/v1/ccneed/threads/00000000-0000-0000-0000-000000000111/resume",
+			endpoint: "/api/v1/threads/00000000-0000-0000-0000-000000000111/resume",
 			status:   http.StatusUnprocessableEntity,
 			body:     `{"detail":"action_stale"}`,
 			wantCode: "invalid_input",
 		},
 		{
 			name:     "unrelated endpoint 409 does not map turn conflict codes",
-			endpoint: "/api/v1/ccneed/files",
+			endpoint: "/api/v1/files",
 			status:   http.StatusConflict,
 			body:     `{"detail":"action_stale"}`,
 			wantCode: "conflict",

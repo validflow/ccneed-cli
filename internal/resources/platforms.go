@@ -46,7 +46,7 @@ type PlatformCapability struct {
 func (c *Client) AvailablePlatforms(ctx context.Context) (PlatformListing, error) {
 	var result PlatformListing
 	query := url.Values{"include_profiles": {"true"}}
-	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/insightflow/available-platforms", query, nil, &result); err != nil {
+	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/collection/platforms", query, nil, &result); err != nil {
 		return PlatformListing{}, err
 	}
 	if !validPlatformListing(result) {

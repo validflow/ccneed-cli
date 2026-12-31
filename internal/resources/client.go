@@ -43,7 +43,7 @@ func (c *Client) listKnowledgeBases(ctx context.Context, includeDeleted bool) ([
 		query = url.Values{"include_deleted": {"true"}}
 	}
 	rows := []KnowledgeBase{}
-	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/ccneed/kbs", query, nil, &rows); err != nil {
+	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/kbs/summary", query, nil, &rows); err != nil {
 		return nil, err
 	}
 	for _, row := range rows {
@@ -174,7 +174,7 @@ func (c *Client) KnowledgeBaseStatistics(ctx context.Context, id int64) (Knowled
 		return KnowledgeBaseStats{}, &api.Error{Code: "invalid_input"}
 	}
 	var stats KnowledgeBaseStats
-	path := "/api/v1/ccneed/kbs/" + strconv.FormatInt(id, 10) + "/stats"
+	path := "/api/v1/kbs/" + strconv.FormatInt(id, 10) + "/stats"
 	if err := c.api.DoJSON(ctx, http.MethodGet, path, nil, nil, &stats); err != nil {
 		return KnowledgeBaseStats{}, err
 	}
@@ -223,7 +223,7 @@ func (c *Client) Files(ctx context.Context, limit int) (FileListing, error) {
 		return FileListing{}, err
 	}
 	rows := []UserFile{}
-	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/ccneed/library/files", url.Values{"limit": {strconv.Itoa(limit)}}, nil, &rows); err != nil {
+	if err := c.api.DoJSON(ctx, http.MethodGet, "/api/v1/library/files", url.Values{"limit": {strconv.Itoa(limit)}}, nil, &rows); err != nil {
 		return FileListing{}, err
 	}
 	if len(rows) > limit {

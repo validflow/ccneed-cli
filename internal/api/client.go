@@ -243,7 +243,7 @@ func (c *Client) DoJSON(ctx context.Context, method, path string, query url.Valu
 //	已知业务原因或通用 HTTP 错误码。
 func responseCode(endpoint string, response *http.Response) string {
 	status := response.StatusCode
-	if endpoint == "/api/v1/ccneed/kbs/start" && (status == 400 || status == 409 || status == 422) {
+	if endpoint == "/api/v1/kbs/start" && (status == 400 || status == 409 || status == 422) {
 		if code := allowlistedStartReason(response.Body); code != "" {
 			return code
 		}
@@ -267,7 +267,7 @@ func responseCode(endpoint string, response *http.Response) string {
 //
 //	路径匹配单会话 /turns 或 /resume 时为真。
 func isTurnConflictEndpoint(endpoint string) bool {
-	rest, ok := strings.CutPrefix(endpoint, "/api/v1/ccneed/threads/")
+	rest, ok := strings.CutPrefix(endpoint, "/api/v1/threads/")
 	if !ok {
 		return false
 	}
