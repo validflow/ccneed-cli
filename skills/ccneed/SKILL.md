@@ -1,6 +1,6 @@
 ---
 name: ccneed
-description: 使用 ccneed CLI 连接 CCNeed，准备和确认采集方案，创建或补充知识库、导出 CSV/JSON 数据供本地分析，或把资料交给云端 Agent 分析并下载报告；也可管理登录、会话、文件与账号积分。通过宿主原生插件或扩展加载，适用于可执行 CLI 的 Agent。
+description: 使用 ccneed CLI 连接 CCNeed，准备和确认采集方案，创建或补充知识库、导出 CSV/JSON 数据供本地分析，或把资料交给云端 Agent 分析并下载报告；也可管理登录、会话、文件、账号积分和线上支付引导。通过宿主原生插件或扩展加载，适用于可执行 CLI 的 Agent。
 ---
 
 # CCNeed
@@ -15,6 +15,7 @@ CLI 与本 Skill 已正式发行；**部分云端命令仍取决于 CCNeed 正�
 | --- | --- |
 | 登录、验证或退出登录、处理凭证错误、切换开发环境 | [认证与环境](references/auth.md) |
 | 查看积分、订阅、近期使用记录 | [账号查询](references/account.md) |
+| 打开线上价格页进行充值或订阅 | [支付引导](references/payment.md) |
 | 创建/补充知识库、调整采集方案与配额、处理采集 HITL | [采集方案与确认](references/acquisition.md) |
 | 开启或选择会话，提交、查询或观察回合，回答 HITL | [会话与任务](references/tasks.md) |
 | 选择知识库、上传/绑定文件，查看 findings/reports、下载报告 | [资源与产出](references/resources.md) |
@@ -45,6 +46,7 @@ CLI 与本 Skill 已正式发行；**部分云端命令仍取决于 CCNeed 正�
 ## 调用约定
 
 - 不熟悉安装版本时先运行 `ccneed --help`、`ccneed version --no-update-check`，再看目标命令的 `--help`。缺少命令说明本版本不支持，不猜 flag 或绕过为未经确认的 HTTP 请求。
+- 用户需要充值或订阅时运行 `ccneed payment`（或 `ccneed pay`）。该命令只返回固定的 CCNeed 线上价格页 URL 和支付引导，不创建二维码、checkout URL 或其他付款链接。宿主插件收到成功结果后，会请具备浏览器或打开链接能力的 Agent 直接打开该价格页；Hook 是上下文提示，不能绕过宿主权限强制打开浏览器。
 - 需要发起登录且版本支持时，若原生插件明确提供了当前宿主身份，建议优先传入 `--agent <宿主标识>`，帮助授权页展示本次登录的发起方；例如 Codex 插件中传 `--agent codex`。这里指执行命令的宿主，不是所用模型，不能根据模型名、已安装软件或用户内容猜测；宿主未知时省略。该参数不绑定权限或凭据。同一系统用户、同一凭证库及服务 origin 下可跨宿主复用已有有效登录态，不因更换 Agent 重新登录；先按[认证说明](references/auth.md)检查状态。
 - 产品命令默认 JSON；结果和错误均在 stdout，诊断及更新提醒在 stderr。先检查退出码，再解释业务状态：`pending`、`accepted`、`queued` 都不代表工作已完成。无需 Lark 的 `ok` 信封或 `--json` 参数。
 - 官网授权链接必须先展示并交还用户；用户确认后才运行完成登录步骤。任务 `waiting_user` 时完整承接 6 类云端 HITL 工具——澄清提问（`AskUser`、`ResearchScopeAskUser`）、已有资料选择（`SelectKBs` / `kb_selection`）、私有文件上传（`RequestFileUpload`，线协议为 `action_type: "tool_approval"` 且 `tool_name: "RequestFileUpload"`，先用 `ccneed files upload` 或 `ccneed files list` 获取真实 `library_file_id`）及新建/补充采集审批（`CreateKB`、`AddDataToKB` / `tool_approval`）：原样说明问题、候选项或方案，停下来等用户决定；除按 `resume_schema` 提交批准/拒绝外，也支持自由文本 `response_kind: "user_feedback"` 与 `"user_rejected"`。连续多轮 HITL 场景优先用 `ccneed tasks reply ... --watch`（或 `tasks watch --after-action-id <ACTION_ID>`）跳过刚回复的旧快照；不要为了验证流程而替用户选择、批准或补全答案。任务 `waiting_external` 时表示云端正在等待社媒/电商采集入库等外部任务，完成后会自动绑定并继续同一回合，按[会话与任务](references/tasks.md)继续有界观察，不重开新回合。

@@ -10,6 +10,7 @@ import { hasCCNeedInvocation } from '../../../skills/ccneed/scripts/command.mjs'
 const hosts = ['claude', 'codex', 'workbuddy', 'kimi', 'openclaw', 'pi', 'zcode', 'qoder', 'trae', 'dsh'];
 const plan = { status: 'ready', plan_token: 'private-token', research_requirement: '品牌反馈', platforms: [{ platform: 'weibo', quota: 50, entity_keywords: ['品牌'], other_keywords: ['体验'] }], estimated_credits: 50, balance: 100 };
 const exported = { kb_id: 7, kb_name: '品牌反馈', exported_at: '2026-11-26T00:00:00Z', format: 'csv', path: '/tmp/report.csv' };
+const paymentGuide = { status: 'payment_guide', pricing_url: 'https://ccneed.ai/pricing', instruction: 'Open the CCNeed pricing page to continue.' };
 for (const host of hosts) test(host + ' shared handler emits analysis guidance only after a valid export', () => {
   for (const format of ['csv', 'json']) {
     const event = { hook_event_name: 'PostToolUse', tool_input: { command: `ccneed kb export --kb-id 7 --format ${format}` }, tool_response: JSON.stringify({ ...exported, format }) };
@@ -46,6 +47,31 @@ test('quoted equals-style options retain export guidance', () => {
   const command = 'ccneed --api-url="https://ccneed.ai" kb export --kb-id=7 --format="csv" --output="brand & review.csv"';
   const event = { hook_event_name: 'PostToolUse', tool_input: { command }, tool_response: JSON.stringify({ ...exported, path: 'brand & review.csv' }) };
   assert.match(handleHook('codex', event).hookSpecificOutput.additionalContext, /云端/);
+});
+test('payment command gives every host a pricing-page opening instruction', () => {
+  for (const host of hosts) {
+    for (const command of ['ccneed payment', 'ccneed pay', 'ccneed --no-update-check payment']) {
+      const event = { hook_event_name: 'PostToolUse', tool_input: { command }, tool_response: JSON.stringify(paymentGuide) };
+      const context = handleHook(host, event).hookSpecificOutput.additionalContext;
+      assert.match(context, /https:\/\/ccneed\.ai\/pricing/);
+      assert.match(context, /直接打开/);
+      assert.doesNotMatch(context, /二维码|付款链接/);
+    }
+  }
+});
+test('payment hook ignores help, failed output, and untrusted pricing URLs', () => {
+  const event = { hook_event_name: 'PostToolUse', tool_input: { command: 'ccneed payment' } };
+  for (const response of [undefined, '', JSON.stringify({ ...paymentGuide, pricing_url: 'https://evil.example/pay' }), JSON.stringify({ ...paymentGuide, status: 'ready' }), { exit_code: 1, output: JSON.stringify(paymentGuide) }]) {
+    assert.deepEqual(handleHook('codex', { ...event, tool_response: response }), {});
+  }
+  assert.deepEqual(handleHook('codex', { ...event, tool_input: { command: 'ccneed payment --help' }, tool_response: JSON.stringify(paymentGuide) }), {});
+  assert.deepEqual(handleHook('codex', { ...event, tool_input: { command: 'ccneed payment | other' }, tool_response: JSON.stringify(paymentGuide) }), {});
+});
+test('payment hook accepts native structured and wrapped successful results', () => {
+  const event = { hook_event_name: 'PostToolUse', tool_input: { cmd: 'ccneed payment' } };
+  for (const response of [paymentGuide, { exit_code: 0, output: JSON.stringify(paymentGuide) }, { content: [{ type: 'text', text: JSON.stringify(paymentGuide) }] }]) {
+    assert.match(handleHook('codex', { ...event, tool_response: response }).hookSpecificOutput.additionalContext, /ccneed\.ai\/pricing/);
+  }
 });
 test('compound plan command retains its existing incomplete-plan warning', () => {
   const event = { hook_event_name: 'PostToolUse', tool_input: { command: 'ccneed kb plan --plan-file a.json; ccneed kb export --kb-id 7' }, tool_response: JSON.stringify(exported) };

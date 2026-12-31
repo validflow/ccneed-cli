@@ -91,6 +91,8 @@ ccneed auth status --verify
 ccneed account credits
 ```
 
+需要充值或订阅时运行 `ccneed payment`。它只输出线上价格页支付引导，不要求 CLI 先登录。
+
 不额外指定参数时，所有命令默认连接正式线上服务 `https://ccneed.ai`。普通用户不需要设置 `--api-url`；只有获授权的开发者才能用它连接 staging，并使用 staging 测试账号联调。测试和正式环境的凭证必须隔离。
 
 ## 使用 CCNeed
@@ -131,6 +133,7 @@ ccneed run "研究 iPhone 18 的相关讨论并生成报告" --kb-id KB_ID --fil
 | --- | --- |
 | 查看一次采集的进度和结算 | `ccneed kb status --kb-id KB_ID --task-run-id RUN_ID` |
 | 💳 查看积分、订阅 | `ccneed account overview` |
+| 打开线上价格页进行充值或订阅 | `ccneed payment` |
 | 🌐 查询可采集的社媒与电商平台及设置 | `ccneed kb platforms` |
 | 📚 查看知识库 | `ccneed kb list` |
 | 📝 准备采集方案 | `ccneed kb plan --plan-file plan.json --output prepared.json` |
