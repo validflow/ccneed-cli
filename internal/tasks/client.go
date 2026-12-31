@@ -143,8 +143,12 @@ func (c *Client) GetPage(ctx context.Context, threadID, turnID string, options P
 	if result.Progress.Events == nil {
 		result.Progress.Events = []ProgressEvent{}
 	}
-	result.WebURL = c.api.Origin() + "/insightflow/" + threadID
+	result.WebURL = c.threadWebURL(threadID)
 	return result, nil
+}
+
+func (c *Client) threadWebURL(threadID string) string {
+	return c.api.Origin() + "/app/threads/" + threadID
 }
 
 // validDetail 校验稳定状态及身份，避免误将其他回合或坏响应当成完成。

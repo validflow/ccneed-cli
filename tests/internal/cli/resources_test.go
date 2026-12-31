@@ -52,8 +52,14 @@ func TestKBStatsDisplaysOnlyAggregatesAndWebsiteEntry(t *testing.T) {
 		}
 		_, _ = fmt.Fprint(w, `{"kb_id":7,"available_post_count":4,"platforms":[{"label":"xhs","count":3}],"sentiments":[{"label":"POSITIVE","count":2}],"top_topics":[{"label":"PRODUCT_FUNCTION","count":2}],"private_post_body":"never expose"}`)
 	}, "kb", "stats", "--kb-id", "7")
-	if code != 0 || !strings.Contains(output, `"available_post_count":4`) || !strings.Contains(output, `"label":"xhs"`) || !strings.Contains(output, `"web_url":`) || !strings.Contains(output, "/insightflow/kb") || strings.Contains(output, "private_post_body") {
+	if code != 0 || !strings.Contains(output, `"available_post_count":4`) || !strings.Contains(output, `"label":"xhs"`) || strings.Contains(output, "/insightflow/") || strings.Contains(output, "private_post_body") {
 		t.Fatalf("exit=%d output=%s", code, output)
+	}
+	var statsPayload struct {
+		WebURL string `json:"web_url"`
+	}
+	if err := json.Unmarshal([]byte(output), &statsPayload); err != nil || !strings.HasSuffix(statsPayload.WebURL, "/app/kb") {
+		t.Fatalf("expected web_url ending with /app/kb, got %q (err=%v)", statsPayload.WebURL, err)
 	}
 }
 

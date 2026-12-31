@@ -126,7 +126,7 @@ func (c *Client) observe(ctx, observation context.Context, threadID, turnID, aft
 	last := Detail{
 		ThreadID: threadID, TurnID: turnID, Status: "unknown", CloudStatus: "unknown",
 		Artifacts: []Artifact{}, Progress: ProgressPage{Events: []ProgressEvent{}},
-		WebURL: c.api.Origin() + "/insightflow/" + threadID,
+		WebURL: c.threadWebURL(threadID),
 	}
 	for {
 		result, err := c.Get(observation, threadID, turnID)
