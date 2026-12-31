@@ -58,7 +58,7 @@ func kbStatsCommand(connection *connectionConfig) *cobra.Command {
 		return json.NewEncoder(cmd.OutOrStdout()).Encode(struct {
 			resources.KnowledgeBaseStats
 			WebURL string `json:"web_url"`
-		}{stats, origin.String() + "/insightflow/kb"})
+		}{stats, origin.String() + "/app/kb"})
 	}}
 	command.Flags().Int64Var(&id, "kb-id", 0, "Existing owned knowledge-base numeric ID")
 	return command

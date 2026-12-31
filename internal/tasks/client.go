@@ -143,8 +143,21 @@ func (c *Client) GetPage(ctx context.Context, threadID, turnID string, options P
 	if result.Progress.Events == nil {
 		result.Progress.Events = []ProgressEvent{}
 	}
-	result.WebURL = c.api.Origin() + "/insightflow/" + threadID
+	result.WebURL = c.threadWebURL(threadID)
 	return result, nil
+}
+
+// threadWebURL 构造指定会话对应的规范工作台网页地址。
+//
+// Args:
+//
+//	threadID: 根会话 UUID。
+//
+// Returns:
+//
+//	指向 `/app/threads/<threadID>` 的完整 URL。
+func (c *Client) threadWebURL(threadID string) string {
+	return c.api.Origin() + "/app/threads/" + threadID
 }
 
 // validDetail 校验稳定状态及身份，避免误将其他回合或坏响应当成完成。
