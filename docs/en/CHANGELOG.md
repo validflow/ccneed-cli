@@ -2,6 +2,10 @@
 
 English · [中文](../zh/CHANGELOG.md)
 
+## 0.1.27
+
+- Add `ccneed payment` and `ccneed pay` commands that return the fixed CCNeed pricing-page URL for payment or subscription guidance. Native host hooks can pass the verified page to a host with browser-opening capability.
+
 ## 0.1.26
 
 - Add unified `ccneed update` lifecycle (`--check`, `--agent <host>`, `--skip <version>`, `--auto-update on|off`), send CLI version headers on API requests, handle HTTP `426 upgrade_required` hard-gate responses cleanly, query `/api/v1/client/cli-release` (with npm `latest` fallback), and surface update awareness in native host hooks and the shared Skill (CCN-1436).

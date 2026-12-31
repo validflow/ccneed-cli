@@ -2,6 +2,10 @@
 
 [English](../en/CHANGELOG.md) · 中文
 
+## 0.1.27
+
+- 新增 `ccneed payment` 和 `ccneed pay` 命令，返回固定的 CCNeed 线上价格页 URL，用于充值或订阅引导。原生宿主 Hook 可将已校验的价格页交给具备浏览器打开能力的宿主。
+
 ## 0.1.26
 
 - 新增统一更新命令 `ccneed update`（支持 `--check`、`--agent <host>`、`--skip <version>`、`--auto-update on|off`），在 API 请求中附带 CLI 版本头，支持服务端 `426 upgrade_required` 强制升级门禁与 `/api/v1/client/cli-release` 版本检查接口（并保留 npm `latest` 兜底），同步增强原生宿主 Hook 与共享 Skill 的更新感知（CCN-1436）。
