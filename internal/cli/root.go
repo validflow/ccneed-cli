@@ -52,6 +52,7 @@ func New(options Options) *cobra.Command {
 	}
 	command.PersistentFlags().StringVar(&connection.origin, "api-url", connection.origin, "Explicit service origin for development; credentials stay origin-bound")
 	command.PersistentFlags().BoolVar(&connection.allowInsecureHTTP, "allow-insecure-http", false, "Allow plaintext HTTP for an explicitly selected staging IP; credentials are exposed in transit")
+	command.AddCommand(paymentCommand())
 	command.AddCommand(accountCommand(connection))
 	command.AddCommand(tasksCommand(connection))
 	command.AddCommand(submitCommand(connection))
@@ -68,7 +69,7 @@ func New(options Options) *cobra.Command {
 		},
 	})
 	command.PersistentPostRun = func(cmd *cobra.Command, _ []string) {
-		if cmd.HasSubCommands() || noUpdateCheck || options.CheckUpdate == nil {
+		if cmd.HasSubCommands() || cmd.Name() == "payment" || cmd.Name() == "pay" || noUpdateCheck || options.CheckUpdate == nil {
 			return
 		}
 		latest := options.CheckUpdate(cmd.Context(), options.Version.Version)

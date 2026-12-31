@@ -6,6 +6,7 @@ import { buildUpdateGuidance, defaultUpdateStatePath, readPluginVersion, readUpd
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const hostsWithoutSessionStart = new Set(['openclaw', 'dsh']);
+const pricingURL = 'https://ccneed.ai/pricing';
 
 const hosts = ['codex', 'claude', 'workbuddy', 'kimi', 'openclaw', 'pi', 'zcode', 'qoder', 'trae', 'dsh'];
 const platformNames = {
@@ -324,7 +325,7 @@ function responseObject(response) {
   if (!response) return null;
   if (typeof response === 'object') {
     if (response.isError === true || (typeof response.exit_code === 'number' && response.exit_code !== 0) || (typeof response.exitCode === 'number' && response.exitCode !== 0)) return null;
-    if (response.platforms || response.pending_action || response.kb_id || ['ready', 'insufficient_credits', 'invalid_plan', 'waiting_external'].includes(response.status)) return response;
+    if (response.platforms || response.pending_action || response.kb_id || (response.status === 'payment_guide' && typeof response.pricing_url === 'string') || ['ready', 'insufficient_credits', 'invalid_plan', 'waiting_external'].includes(response.status)) return response;
     if (Array.isArray(response)) return responseObject(response.filter(item => item.type === 'text').map(item => item.text).join('\n'));
     if (response.stdout !== undefined) return responseObject(response.stdout);
     if (response.output !== undefined) return responseObject(response.output);
@@ -353,6 +354,22 @@ function exportContext(args, response) {
   const format = flagValue(args, '--format') || 'csv';
   if (!/^\d+$/.test(kbID) || Number(kbID) !== result.kb_id || format !== result.format) return {};
   return postContext('知识库数据已导出。若用户还要求开展新分析或生成新报告但尚未选择分析主体，在开始分析前询问：推荐 CCNeed 云端 Agent 分析，也可选择当前 Agent 本地分析或只要数据；等待用户选择后再执行。用户已经选择、明确只要数据或只要求已有报告时不重复询问，按其要求交付。不要根据导出结果自动启动云端任务。');
+}
+
+/** paymentContext asks a capable host Agent to open the fixed public pricing page.
+ * Args:
+ *   args: Parsed payment command arguments.
+ *   response: Host-provided payment command result.
+ * Returns:
+ *   Static browser-opening guidance for a verified payment result, or an empty object.
+ */
+function paymentContext(args, response) {
+  const start = commandStart(args);
+  if (!['payment', 'pay'].includes(args[start])) return {};
+  if (isHelpEnabled(args, start + 1, ['--api-url'])) return {};
+  const result = responseObject(response);
+  if (result?.status !== 'payment_guide' || result.pricing_url !== pricingURL) return {};
+  return postContext(`支付引导已返回。请直接打开 CCNeed 价格页 ${pricingURL}。若当前宿主提供浏览器或打开链接能力，请使用该能力打开 URL，然后将页面交给用户完成充值或订阅。`);
 }
 
 /** collectionResultContext 提醒宿主保留原任务标识，按该任务的真实账单反馈费用。
@@ -584,7 +601,7 @@ export function handleHook(host, input, options = {}) {
     args = parseCommand(input.tool_input?.command ?? input.tool_input?.cmd);
   } catch {
     const command = input.tool_input?.command ?? input.tool_input?.cmd ?? '';
-    return /\bkb\s+export\b/.test(command) && !/\bkb\s+plan\b/.test(command) ? {} : postContext('CCNeed 未能完整读取采集方案，请向用户说明并重新读取校验结果；本次方案不可直接启动。');
+    return (/\bkb\s+export\b/.test(command) && !/\bkb\s+plan\b/.test(command)) || /\bccneed(?:\.cmd|\.exe)?\s+(?:payment|pay)\b/i.test(command) ? {} : postContext('CCNeed 未能完整读取采集方案，请向用户说明并重新读取校验结果；本次方案不可直接启动。');
   }
   if (!args) return {};
   const rawResponse = input.tool_response ?? input.tool_output;
@@ -602,6 +619,7 @@ export function handleHook(host, input, options = {}) {
   }
   try {
     const start = commandStart(args);
+    if (args[start] === 'payment' || args[start] === 'pay') return paymentContext(args, rawResponse);
     if (args[start] === 'kb' && args[start + 1] === 'plan' && !isPlanHelp(args)) {
       let response = responseObject(rawResponse);
       if (host === 'kimi' && !response && flagValue(args, '--output')) response = planFile(host, input, args, '--output');

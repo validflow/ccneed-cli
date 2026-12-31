@@ -91,6 +91,8 @@ ccneed auth status --verify
 ccneed account credits
 ```
 
+For payment or subscription, `ccneed payment` prints the online pricing-page guide and does not require a CLI login.
+
 Without extra flags, every command connects to the production service at `https://ccneed.ai`. Regular users should not set `--api-url`. Only authorized developers may use it to connect to staging with a staging test account; staging and production credentials must stay separate.
 
 ## Work with CCNeed
@@ -131,6 +133,7 @@ The [Agent Skill](skills/ccneed/SKILL.md) covers the remaining commands, includi
 | --- | --- |
 | Check one collection run and its final cost | `ccneed kb status --kb-id KB_ID --task-run-id RUN_ID` |
 | 💳 Check credits and subscription | `ccneed account overview` |
+| Open the online pricing page for payment or subscription | `ccneed payment` |
 | 🌐 Discover social & e-commerce platforms and settings | `ccneed kb platforms` |
 | 📚 Explore knowledge bases | `ccneed kb list` |
 | 📝 Prepare a collection plan | `ccneed kb plan --plan-file plan.json --output prepared.json` |
